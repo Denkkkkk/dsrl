@@ -1,100 +1,100 @@
 defaults:
-  - _self_
+  - _self_  # 只使用当前文件的配置
 hydra:
-  run:  
-    dir: ${logdir}
+  run:
+    dir: ${logdir}  # Hydra 运行目录（训练日志/输出会写到这里）
 
-name: robomimic_can_dsrl_${now:%Y-%m-%d}_${now:%H-%M-%S}_${seed}
-logdir: ${log_dir}/robomimic-dsrl/${name}/${now:%Y-%m-%d}_${now:%H-%M-%S}_${seed}
-base_policy_path: ./dppo/log/robomimic-pretrain/can/can_pre_diffusion_mlp_ta4_td20/2024-06-28_13-29-54/checkpoint/state_5000.pt
-offline_data_path: ./dppo/log/robomimic/can_test/train_offline.npz
-dppo_path: ./dppo
-normalization_path: ./dppo/log/robomimic/${env_name}/normalization.npz
+name: robomimic_can_dsrl_${now:%Y-%m-%d}_${now:%H-%M-%S}_${seed}  # 运行名（含时间戳与随机种子）
+logdir: ${log_dir}/robomimic-dsrl/${name}/${now:%Y-%m-%d}_${now:%H-%M-%S}_${seed} # 日志和输出的checkpoint文件位置
+base_policy_path: /home/lidongquan/lidongquan-data/dsrl/dppo/log/robomimic-pretrain/can/can_pre_diffusion_mlp_ta4_td20/2024-06-28_13-29-54/checkpoint/state_5000.pt  # 预训练扩散策略权重
+offline_data_path: /home/lidongquan/lidongquan-data/dsrl/dppo/log/robomimic/can_test/train_offline.npz  # 离线数据（可选，用于填充 replay buffer）
+dppo_path: /home/lidongquan/lidongquan-data/dsrl/dppo  # DPPO 子模块路径（robomimic env_meta 在此）
+normalization_path: /home/lidongquan/lidongquan-data/dsrl/dppo/log/robomimic/${env_name}/normalization.npz  # 观测/动作归一化统计
 
-algorithm: dsrl_na # options are: dsrl_na, dsrl_sac
+algorithm: dsrl_na # 算法类型：dsrl_na 或 dsrl_sac
 
-seed: 1
-device: cuda:0
-use_wandb: True
-env_name: can
-log_dir: ./logs 
-obs_dim: 23
-action_dim: 7
-cond_steps: 1
-act_steps: 4 # action chunk size of base policy
-load_offline_data: False # if true, load offline demonstration data into replay buffer
-deterministic_eval: False # if true, run eval with both deterministic actions, as well as stochastic
+seed: 1  # 随机种子
+device: cuda:0  # 训练设备（CPU/GPU）
+use_wandb: True  # 是否启用 WandB
+env_name: can  # robomimic 任务名
+log_dir: ./logs  # 日志根目录
+obs_dim: 23  # 观测维度（低维）
+action_dim: 7  # 动作维度
+cond_steps: 1  # 条件历史步数（观测堆叠）
+act_steps: 4 # 动作块长度（一次输出 4 个动作）
+load_offline_data: False # 是否加载离线数据到 replay buffer
+deterministic_eval: False # 是否评估时同时跑 deterministic 版本
 
-eval_interval: 3000
-num_evals: 200
-save_model_interval: 10000
-save_replay_buffer: False
+eval_interval: 3000  # 评估间隔（按训练步）
+num_evals: 200  # 总评估回合数（会按 n_eval_envs 平分）
+save_model_interval: 10000  # checkpoint 保存频率（按训练步）
+save_replay_buffer: False  # 是否保存 replay buffer
 
 env:
-  n_envs:  4
-  n_eval_envs: 25
-  name: ${env_name}
-  max_episode_steps: 300
-  reset_at_iteration: False
-  save_video: False
-  best_reward_threshold_for_success: 1 
-  reward_offset: 1
+  n_envs:  4  # 训练并行环境数
+  n_eval_envs: 25  # 评估并行环境数
+  name: ${env_name}  # 环境名称
+  max_episode_steps: 300  # 单回合最大步数
+  reset_at_iteration: False  # 是否每轮迭代强制 reset
+  save_video: False  # 是否保存视频（当前脚本未接入）
+  best_reward_threshold_for_success: 1  # 成功阈值
+  reward_offset: 1  # 奖励偏移（成功=reward> -offset）
   wrappers:
     robomimic_lowdim:
-      normalization_path: ${normalization_path}
+      normalization_path: ${normalization_path}  # 归一化统计
       low_dim_keys: ['robot0_eef_pos',
                     'robot0_eef_quat',
                     'robot0_gripper_qpos',
-                    'object'] # same order of preprocessed observations
+                    'object'] # 低维观测字段顺序（需与预处理一致）
     multi_step:
-      n_obs_steps: ${cond_steps}
-      n_action_steps: ${act_steps}
-      max_episode_steps: ${env.max_episode_steps}
-      reset_within_step: True
+      n_obs_steps: ${cond_steps}  # 观测堆叠步数
+      n_action_steps: ${act_steps}  # 动作块长度
+      max_episode_steps: ${env.max_episode_steps}  # 最大步数
+      reset_within_step: True  # 动作块内部允许 reset
 
 wandb:
-  project: dsrl
-  run: ${now:%H-%M-%S}_${name}
-  group: robomimic-can
+  project: dsrl  # WandB 项目名
+  run: ${now:%H-%M-%S}_${name}  # WandB run 名称
+  group: robomimic-can  # WandB 组名
 
 train:
-  tau: 0.005 # Target update rate
-  actor_lr: 3e-4
-  batch_size: 256
-  train_freq: 1 # Update model after this many environment steps
-  utd: 20 # Number of gradient steps to take per update
-  noise_critic_grad_steps: 10 # Number of gradient steps to take per update when fitting noise critic 
-  use_layer_norm: True
-  layer_size: 2048 # Layer size for actor and critic
-  num_layers: 3 # Number of layers for actor and critic
-  discount: 0.99
-  ent_coef: -1
-  target_ent: 0.0
-  init_rollout_steps: 1501 # Number of rollout steps of standard diffusion policy to collect for replay buffer before training starts
-  action_magnitude: 1.5 # Maximum action magnitude in noise action space
-  n_critics: 2 # Number of critic Q networks
-  critic_backup_combine_type: min
+  tau: 0.005 # 目标网络软更新系数
+  actor_lr: 3e-4  # 学习率
+  batch_size: 256  # batch 大小
+  train_freq: 1 # 每多少环境步更新一次
+  utd: 20 # update-to-data ratio（每次更新梯度步数）
+  noise_critic_grad_steps: 10 # 噪声评论家更新步数（DSRL-NA）
+  use_layer_norm: True  # 是否使用 LayerNorm
+  layer_size: 2048 # MLP 隐层宽度
+  num_layers: 3 # MLP 层数
+  discount: 0.99  # 折扣因子
+  ent_coef: -1  # 熵系数（-1 表示自动调节）
+  target_ent: 0.0  # 目标熵
+  init_rollout_steps: 1501 # 训练前用基座策略填充 replay buffer 的步数
+  action_magnitude: 1.5 # 噪声动作幅度上限（DSRL-SAC 用）
+  n_critics: 2 # Q 网络数量
+  critic_backup_combine_type: min  # 备份方式（min/mean）
 
 model:
-  _target_: model.diffusion.diffusion_eval.DiffusionEval
-  ft_denoising_steps: 0
-  predict_epsilon: True
-  denoised_clip_value: 1.0
-  randn_clip_value: 3
-  network_path: ${base_policy_path}
+  _target_: model.diffusion.diffusion_eval.DiffusionEval  # 评估/采样用扩散策略封装
+  ft_denoising_steps: 0  # 细调步数（0 表示只用预训练权重）
+  predict_epsilon: True  # 是否预测噪声 ε
+  denoised_clip_value: 1.0  # 反推 x0 裁剪范围
+  randn_clip_value: 3  # 采样噪声裁剪范围
+  network_path: ${base_policy_path}  # 权重路径
   network:
-    _target_: model.diffusion.mlp_diffusion.DiffusionMLP
-    time_dim: 16
-    mlp_dims: [512, 512, 512]
-    residual_style: True
-    cond_dim: ${eval:'${obs_dim} * ${cond_steps}'}
-    horizon_steps: ${act_steps}
-    action_dim: ${action_dim}
-  horizon_steps: ${act_steps}
-  obs_dim: ${obs_dim}
-  action_dim: ${action_dim}
-  denoising_steps: 20
-  device: ${device}
-  use_ddim: True
-  ddim_steps: 8
-  controllable_noise: True
+    _target_: model.diffusion.mlp_diffusion.DiffusionMLP  # 扩散策略网络结构
+    time_dim: 16  # 时间嵌入维度
+    mlp_dims: [512, 512, 512]  # MLP 隐层结构
+    residual_style: True  # 残差结构
+    cond_dim: ${eval:'${obs_dim} * ${cond_steps}'}  # 条件输入维度
+    horizon_steps: ${act_steps}  # 动作块长度
+    action_dim: ${action_dim}  # 动作维度
+  horizon_steps: ${act_steps}  # 动作块长度
+  obs_dim: ${obs_dim}  # 观测维度
+  action_dim: ${action_dim}  # 动作维度
+  denoising_steps: 20  # 扩散步数
+  device: ${device}  # 设备
+  use_ddim: True  # 使用 DDIM 采样
+  ddim_steps: 8  # DDIM 采样步数
+  controllable_noise: True  # 是否支持可控噪声（DSRL 核心）

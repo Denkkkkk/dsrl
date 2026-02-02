@@ -20,6 +20,7 @@ from stable_baselines3.common.vec_env import SubprocVecEnv, DummyVecEnv
 from env_utils import DiffusionPolicyEnvWrapper, ObservationWrapperRobomimic, ObservationWrapperGym, ActionChunkWrapper, make_robomimic_env
 from utils import load_base_policy, load_offline_data, collect_rollouts, LoggingCallback
 
+# 允许在配置文件里使用 ${eval:...} / ${round_up:...} 等动态表达式
 OmegaConf.register_new_resolver("eval", eval, replace=True)
 OmegaConf.register_new_resolver("round_up", math.ceil)
 OmegaConf.register_new_resolver("round_down", math.floor)
@@ -33,12 +34,15 @@ base_path = os.path.dirname(os.path.abspath(__file__))
 	config_path=os.path.join(base_path, "cfg/robomimic"), config_name="dsrl_can.yaml", version_base=None
 )
 def main(cfg: OmegaConf):
+	# 解析配置中的动态字段
 	OmegaConf.resolve(cfg)
 
+	# 固定随机种子，保证可复现
 	random.seed(cfg.seed)
 	np.random.seed(cfg.seed)
 	torch.manual_seed(cfg.seed)
 
+	# 可选地初始化 WandB 日志
 	if cfg.use_wandb:
 		wandb.init(
 			project=cfg.wandb.project,
@@ -49,28 +53,37 @@ def main(cfg: OmegaConf):
 			config=OmegaConf.to_container(cfg, resolve=True),
 		)
 
+	# 以“动作块”为单位的最大步数（环境一步=act_steps 个真实动作）
 	MAX_STEPS = int(cfg.env.max_episode_steps / cfg.act_steps)
 
 	num_env = cfg.env.n_envs
 	def make_env():
+		# Gym 低维任务：先做观测归一化
 		if cfg.env_name in ['halfcheetah-medium-v2', 'hopper-medium-v2', 'walker2d-medium-v2']:
 			env = gym.make(cfg.env_name)
 			env = ObservationWrapperGym(env, cfg.normalization_path)
+		# Robomimic 任务：按 env_meta 构建，并转为低维状态
 		elif cfg.env_name in ['lift', 'can', 'square', 'transport']:
 			env = make_robomimic_env(env=cfg.env_name, normalization_path=cfg.normalization_path, low_dim_keys=cfg.env.wrappers.robomimic_lowdim.low_dim_keys, dppo_path=cfg.dppo_path)
 			env = ObservationWrapperRobomimic(env, reward_offset=cfg.env.reward_offset)
+		# 动作分块包装：一次输出 act_steps 个动作
 		env = ActionChunkWrapper(env, cfg, max_episode_steps=cfg.env.max_episode_steps)
 		return env
 
+	# 加载/实例化扩散基座策略（DPPO diffusion），并包装成可调用接口
 	base_policy = load_base_policy(cfg)
+	# 训练环境：多进程向量化
 	env = make_vec_env(make_env, n_envs=num_env, vec_env_cls=SubprocVecEnv)
+	# DSRL-SAC 需要把动作空间映射到扩散噪声空间
 	if cfg.algorithm == 'dsrl_sac':
 		env = DiffusionPolicyEnvWrapper(env, cfg, base_policy)
 	env.seed(cfg.seed + 1)
 	post_linear_modules = None
+	# 可选的 LayerNorm（用于稳定训练）
 	if cfg.train.use_layer_norm:
 		post_linear_modules = [torch.nn.LayerNorm]
 
+	# 构建 actor/critic 网络结构
 	net_arch = []
 	for _ in range(cfg.train.num_layers):
 		net_arch.append(cfg.train.layer_size)
@@ -82,6 +95,7 @@ def main(cfg: OmegaConf):
 		n_critics=cfg.train.n_critics,
 	)
 	if cfg.algorithm == 'dsrl_sac':
+		# DSRL-SAC：把噪声动作当作 SAC 动作
 		model = SAC(
 			"MlpPolicy",
 			env,
@@ -105,6 +119,7 @@ def main(cfg: OmegaConf):
 			policy_kwargs=policy_kwargs,
 		)
 	elif cfg.algorithm == 'dsrl_na':
+		# DSRL-NA：噪声评论家 + 通过 diffusion_policy 生成动作
 		model = DSRL(
 			"MlpPolicy",
 			env,
@@ -132,6 +147,7 @@ def main(cfg: OmegaConf):
 			critic_backup_combine_type=cfg.train.critic_backup_combine_type,
 		)
 
+	# 保存 RL checkpoint
 	checkpoint_callback = CheckpointCallback(
 		save_freq=cfg.save_model_interval, 
 		save_path=cfg.logdir+'/checkpoint/',
@@ -141,11 +157,13 @@ def main(cfg: OmegaConf):
 	)
 
 	num_env_eval = cfg.env.n_eval_envs
+	# 评估环境：单独构建一组向量环境
 	eval_env = make_vec_env(make_env, n_envs=num_env_eval, vec_env_cls=SubprocVecEnv)
 	if cfg.algorithm == 'dsrl_sac':
 		eval_env = DiffusionPolicyEnvWrapper(eval_env, cfg, base_policy)
 	eval_env.seed(cfg.seed + num_env + 1) 
 
+	# 评估与训练日志（评估逻辑在 LoggingCallback 内）
 	logging_callback = LoggingCallback(
 		action_chunk = cfg.act_steps, 
 		eval_episodes = int(cfg.num_evals / num_env_eval), 
@@ -161,29 +179,32 @@ def main(cfg: OmegaConf):
 		deterministic_eval=cfg.deterministic_eval,
 	)
 
+	# 训练前先跑一轮评估作为基线
 	logging_callback.evaluate(model, deterministic=False)
 	if cfg.deterministic_eval:
 		logging_callback.evaluate(model, deterministic=True)
 	logging_callback.log_count += 1
 
+	# 可选：加载离线数据到 replay buffer（仅 dsrl_na）
 	if cfg.load_offline_data:
 		load_offline_data(model, cfg.offline_data_path, num_env)
+	# 可选：用基座 diffusion policy 先填充一部分 replay buffer
 	if cfg.train.init_rollout_steps > 0:
 		collect_rollouts(model, env, cfg.train.init_rollout_steps, base_policy, cfg)	
 		logging_callback.set_timesteps(cfg.train.init_rollout_steps * num_env)
 
 	callbacks = [checkpoint_callback, logging_callback]
-	# Train the agent
+	# 开始训练
 	model.learn(
 		total_timesteps=20000000,
 		callback = callbacks
 	)
 
-	# Save the final model
+	# 保存最终模型
 	if len(cfg.name) > 0:
 		model.save(cfg.logdir+"/checkpoint/final")
 
-	# Close environment and wandb
+	# 关闭环境与 WandB
 	env.close()
 	if cfg.use_wandb:
 		wandb.finish()
