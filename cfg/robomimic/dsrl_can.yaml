@@ -6,10 +6,10 @@ hydra:
 
 name: robomimic_can_dsrl_${now:%Y-%m-%d}_${now:%H-%M-%S}_${seed}  # 运行名（含时间戳与随机种子）
 logdir: ${log_dir}/robomimic-dsrl/${name}/${now:%Y-%m-%d}_${now:%H-%M-%S}_${seed} # 日志和输出的checkpoint文件位置
-base_policy_path: /home/lidongquan/lidongquan-data/dsrl/dppo/log/robomimic-pretrain/can/can_pre_diffusion_mlp_ta4_td20/2024-06-28_13-29-54/checkpoint/state_5000.pt  # 预训练扩散策略权重
-offline_data_path: /home/lidongquan/lidongquan-data/dsrl/dppo/log/robomimic/can_test/train_offline.npz  # 离线数据（可选，用于填充 replay buffer）
+base_policy_path: /home/lidongquan/lidongquan-data/dsrl/log/robomimic-pretrain/can/can_pre_diffusion_mlp_ta4_td20/2024-06-28_13-29-54/checkpoint/state_5000.pt  # 预训练扩散策略权重
+offline_data_path: /home/lidongquan/lidongquan-data/dsrl/log/robomimic/can_test/train_offline.npz  # 离线数据（可选，用于填充 replay buffer）
 dppo_path: /home/lidongquan/lidongquan-data/dsrl/dppo  # DPPO 子模块路径（robomimic env_meta 在此）
-normalization_path: /home/lidongquan/lidongquan-data/dsrl/dppo/log/robomimic/${env_name}/normalization.npz  # 观测/动作归一化统计
+normalization_path: /home/lidongquan/lidongquan-data/dsrl/log/robomimic/${env_name}/normalization.npz  # 观测/动作归一化统计
 
 algorithm: dsrl_na # 算法类型：dsrl_na 或 dsrl_sac
 
