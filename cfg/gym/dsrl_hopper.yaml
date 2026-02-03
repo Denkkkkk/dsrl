@@ -13,7 +13,7 @@ dppo_path: ./dppo
 algorithm: dsrl_na # options are: dsrl_na, dsrl_sac
 
 seed: 1
-device: cuda:0
+device: cuda
 use_wandb: True
 env_name: hopper-medium-v2
 log_dir: ./logs
