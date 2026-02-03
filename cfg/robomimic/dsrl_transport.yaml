@@ -6,12 +6,13 @@ hydra:
 
 name: robomimic_transport_dsrl_${now:%Y-%m-%d}_${now:%H-%M-%S}_${seed}
 logdir: ${log_dir}/robomimic-${algorithm}/${name}/${now:%Y-%m-%d}_${now:%H-%M-%S}_${seed}
-base_policy_path: /home/lidongquan/lidongquan-data/dsrl/log/robomimic-pretrain/transport/transport_pre_diffusion_mlp_ta8_td100_ddim-100steps_size2048/2025-04-21_08-40-08_47/checkpoint/state_3000.pt
-normalization_path: /home/lidongquan/lidongquan-data/dsrl/log/robomimic/${env_name}/normalization.npz
-dppo_path: /home/lidongquan/lidongquan-data/dsrl/dppo
+base_policy_path: ./log/robomimic-pretrain/transport/transport_pre_diffusion_mlp_ta8_td100_ddim-100steps_size2048/2025-04-21_08-40-08_47/checkpoint/state_3000.pt
+normalization_path: ./log/robomimic/${env_name}/normalization.npz
+dppo_path: ./dppo
 
-algorithm: dsrl_sac
+algorithm: dsrl_na
 
+noise_critic_grad_steps: 10
 seed: 1
 device: cuda
 use_wandb: True
@@ -26,7 +27,7 @@ deterministic_eval: False
 
 eval_interval: 8000
 num_evals: 200
-save_model_interval: 10000
+save_model_interval: 20000
 save_replay_buffer: False
 
 
