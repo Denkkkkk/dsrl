@@ -7,12 +7,12 @@ hydra:
 name: robomimic_transport_dsrl_${now:%Y-%m-%d}_${now:%H-%M-%S}_${seed}
 logdir: ${log_dir}/robomimic-${algorithm}/${name}/${now:%Y-%m-%d}_${now:%H-%M-%S}_${seed}
 base_policy_path: ./log/robomimic-pretrain/transport/transport_pre_diffusion_mlp_ta8_td100_ddim-100steps_size2048/2025-04-21_08-40-08_47/checkpoint/state_3000.pt
+offline_data_path: ./log/robomimic/${env_name}/train.npz
 normalization_path: ./log/robomimic/${env_name}/normalization.npz
 dppo_path: ./dppo
 
 algorithm: dsrl_na
 
-noise_critic_grad_steps: 10
 seed: 1
 device: cuda
 use_wandb: True
@@ -67,13 +67,14 @@ train:
   batch_size: 256
   train_freq: 1 # Update model after this many environment steps
   utd: 20 # Number of gradient steps to take per update
+  noise_critic_grad_steps: 10 # !!! 噪声评论家更新步数（DSRL-NA）
   use_layer_norm: True
   layer_size: 128 # Layer size for actor and critic
   num_layers: 3 # Number of layers for actor and critic
   discount: 0.99
   ent_coef: -1
   target_ent: 0.0
-  init_rollout_steps: 20001 # Number of rollout steps of standard diffusion policy to collect for replay buffer before training starts
+  init_rollout_steps: 20001 #  跑这么多个rollout steps，得到init_rollout_steps × n_envs条样本在replay buffer里才开始训练
   action_magnitude: 1 # Maximum action magnitude in noise action space
   n_critics: 2 # Number of critic Q networks
   critic_backup_combine_type: min
