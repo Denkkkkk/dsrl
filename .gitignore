@@ -18,6 +18,7 @@ _build/
 git_rewrite_commit_history.sh
 log/
 *.hdf5
+*.mp4
 
 models/
 logs/
