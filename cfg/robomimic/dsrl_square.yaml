@@ -72,8 +72,8 @@ train:
   target_ent: 0.0
   init_rollout_steps: 2001 # Number of rollout steps of standard diffusion policy to collect for replay buffer before training starts
   action_magnitude: 1.5 # Maximum action magnitude in noise action space
-  n_critics: 2 # Number of critic Q networks
-  critic_backup_combine_type: min
+  n_critics: 2 # Number of critic Q networks  并行设置2个critic函数
+  critic_backup_combine_type: min # 两个critic函数的最终取值，取min,也可以取mean
 
 model:
   _target_: model.diffusion.diffusion_eval.DiffusionEval

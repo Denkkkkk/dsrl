@@ -27,7 +27,6 @@ OmegaConf.register_new_resolver("round_down", math.floor)
 
 base_path = os.path.dirname(os.path.abspath(__file__))
 
-	
 
 
 @hydra.main(
@@ -94,6 +93,7 @@ def main(cfg: OmegaConf):
 		post_linear_modules=post_linear_modules,
 		n_critics=cfg.train.n_critics,
 	)
+	#ldq 模型的配置
 	if cfg.algorithm == 'dsrl_sac':
 		# DSRL-SAC：把噪声动作当作 SAC 动作
 		model = SAC(

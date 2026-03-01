@@ -14,7 +14,7 @@ from dppo.env.gym_utils.wrapper import wrapper_dict
 import robomimic.utils.env_utils as EnvUtils
 import robomimic.utils.obs_utils as ObsUtils
 
-
+# 处理cfg定义的low_dim_keys字段，
 def make_robomimic_env(render=False, env='square', normalization_path=None, low_dim_keys=None, dppo_path=None):
 	wrappers = OmegaConf.create({
 		'robomimic_lowdim': {
@@ -45,7 +45,7 @@ def make_robomimic_env(render=False, env='square', normalization_path=None, low_
 		env_meta=env_meta,
 		render=False,
 		render_offscreen=render,
-		use_image_obs=False,
+		use_image_obs=False,				# 不使用图像输入，也就是说dsrl在预测初始噪声的时候，只输入真实的state（即 low_dim_keys 定义的字段堆叠），不输入图像；如果设为True，则输入图像（image_keys定义的字段堆叠）+ low_dim_keys 定义的字段堆叠
 	)
 	env.env.hard_reset = False
 	for wrapper, args in wrappers.items():
@@ -86,7 +86,7 @@ class ObservationWrapperRobomimic(gym.Env):
 		return obs, reward, done, info
 
 	def render(self, **kwargs):
-		return self.env.render()
+		return self.env.render(**kwargs)
 	
 
 class ObservationWrapperGym(gym.Env):
@@ -126,7 +126,7 @@ class ObservationWrapperGym(gym.Env):
 		return obs, reward, done, info
 
 	def render(self, **kwargs):
-		return self.env.render()
+		return self.env.render(**kwargs)
 	
 	def normalize_obs(self, obs):
 		return 2 * ((obs - self.obs_min) / (self.obs_max - self.obs_min + 1e-6) - 0.5)
@@ -183,8 +183,8 @@ class ActionChunkWrapper(gymnasium.Env):
 			info['terminal_observation'] = obs
 		return obs, reward, done, False, info
 
-	def render(self):
-		return self.env.render()
+	def render(self, **kwargs):
+		return self.env.render(**kwargs)
 	
 	def close(self):
 		return

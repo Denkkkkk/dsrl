@@ -45,7 +45,7 @@ env:
       low_dim_keys: ['robot0_eef_pos',
                     'robot0_eef_quat',
                     'robot0_gripper_qpos',
-                    'object'] # 低维观测字段顺序（需与预处理一致）
+                    'object'] # 低维观测字段顺序（需与预处理一致），当use_image_obs=False时，DSRL 的条件输入就是这些字段的堆叠，
     multi_step:
       n_obs_steps: ${cond_steps}  # 观测堆叠步数
       n_action_steps: ${act_steps}  # 动作块长度
