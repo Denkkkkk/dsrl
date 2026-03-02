@@ -1,7 +1,7 @@
 seed: 42
 device: cuda:0
 
-algorithm: dsrl_na
+algorithm: dsrl_sac
 policy_type: MultiInputPolicy
 
 base_policy_backend: diffusion_policy
@@ -25,6 +25,7 @@ env:
   reset_right: null
 
 train:
+  action_magnitude: 1.0
   actor_lr: 3e-4
   batch_size: 256
   tau: 0.005
