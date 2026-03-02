@@ -17,7 +17,14 @@ from stable_baselines3 import SAC, DSRL
 from stable_baselines3.common.callbacks import CheckpointCallback, BaseCallback
 from stable_baselines3.common.env_util import make_vec_env
 from stable_baselines3.common.vec_env import SubprocVecEnv, DummyVecEnv
-from env_utils import DiffusionPolicyEnvWrapper, ObservationWrapperRobomimic, ObservationWrapperGym, ActionChunkWrapper, make_robomimic_env
+from env_utils import (
+	DiffusionPolicyEnvWrapper,
+	ObservationWrapperRobomimic,
+	ObservationWrapperRobomimicHybrid,
+	ObservationWrapperGym,
+	ActionChunkWrapper,
+	make_robomimic_env,
+)
 from utils import load_base_policy, load_offline_data, collect_rollouts, LoggingCallback
 
 # 允许在配置文件里使用 ${eval:...} / ${round_up:...} 等动态表达式
@@ -54,6 +61,12 @@ def main(cfg: OmegaConf):
 
 	# 以“动作块”为单位的最大步数（环境一步=act_steps 个真实动作）
 	MAX_STEPS = int(cfg.env.max_episode_steps / cfg.act_steps)
+	obs_mode = str(OmegaConf.select(cfg, "env.obs_mode") or "lowdim")
+	policy_type = OmegaConf.select(cfg, "policy_type")
+	if policy_type is None:
+		policy_type = "MultiInputPolicy" if obs_mode == "hybrid_image" else "MlpPolicy"
+	else:
+		policy_type = str(policy_type)
 
 	num_env = cfg.env.n_envs
 	def make_env():
@@ -63,8 +76,33 @@ def main(cfg: OmegaConf):
 			env = ObservationWrapperGym(env, cfg.normalization_path)
 		# Robomimic 任务：按 env_meta 构建，并转为低维状态
 		elif cfg.env_name in ['lift', 'can', 'square', 'transport']:
-			env = make_robomimic_env(env=cfg.env_name, normalization_path=cfg.normalization_path, low_dim_keys=cfg.env.wrappers.robomimic_lowdim.low_dim_keys, dppo_path=cfg.dppo_path)
-			env = ObservationWrapperRobomimic(env, reward_offset=cfg.env.reward_offset)
+			if obs_mode == "hybrid_image":
+				low_dim_keys = cfg.env.wrappers.robomimic_image.low_dim_keys
+				image_keys = cfg.env.wrappers.robomimic_image.image_keys
+				env = make_robomimic_env(
+					env=cfg.env_name,
+					normalization_path=cfg.normalization_path,
+					low_dim_keys=low_dim_keys,
+					image_keys=image_keys,
+					use_image_obs=True,
+					dppo_path=cfg.dppo_path,
+				)
+				env = ObservationWrapperRobomimicHybrid(
+					env,
+					low_dim_keys=low_dim_keys,
+					image_keys=image_keys,
+					normalization_path=cfg.normalization_path,
+					reward_offset=cfg.env.reward_offset,
+				)
+			else:
+				env = make_robomimic_env(
+					env=cfg.env_name,
+					normalization_path=cfg.normalization_path,
+					low_dim_keys=cfg.env.wrappers.robomimic_lowdim.low_dim_keys,
+					use_image_obs=False,
+					dppo_path=cfg.dppo_path,
+				)
+				env = ObservationWrapperRobomimic(env, reward_offset=cfg.env.reward_offset)
 		# 动作分块包装：一次输出 act_steps 个动作
 		env = ActionChunkWrapper(env, cfg, max_episode_steps=cfg.env.max_episode_steps)
 		return env
@@ -97,7 +135,7 @@ def main(cfg: OmegaConf):
 	if cfg.algorithm == 'dsrl_sac':
 		# DSRL-SAC：把噪声动作当作 SAC 动作
 		model = SAC(
-			"MlpPolicy",
+			policy_type,
 			env,
 			learning_rate=cfg.train.actor_lr,
 			buffer_size=20000000,      # Replay buffer size
@@ -121,7 +159,7 @@ def main(cfg: OmegaConf):
 	elif cfg.algorithm == 'dsrl_na':
 		# DSRL-NA：噪声评论家 + 通过 diffusion_policy 生成动作
 		model = DSRL(
-			"MlpPolicy",
+			policy_type,
 			env,
 			learning_rate=cfg.train.actor_lr,
 			buffer_size=10000000,      # Replay buffer size

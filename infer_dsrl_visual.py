@@ -22,6 +22,7 @@ from env_utils import (
     ActionChunkWrapper,
     ObservationWrapperGym,
     ObservationWrapperRobomimic,
+    ObservationWrapperRobomimicHybrid,
     make_robomimic_env,
 )
 from utils import load_base_policy
@@ -48,18 +49,40 @@ def _abs_path(path: str, root: str = PROJECT_ROOT) -> str:
 
 
 def _build_env(cfg, enable_offscreen: bool):
+    obs_mode = str(OmegaConf.select(cfg, "env.obs_mode") or "lowdim")
     if cfg.env_name in ["halfcheetah-medium-v2", "hopper-medium-v2", "walker2d-medium-v2"]:
         env = gym.make(cfg.env_name)
         env = ObservationWrapperGym(env, cfg.normalization_path)
     elif cfg.env_name in ["lift", "can", "square", "transport"]:
-        env = make_robomimic_env(
-            render=enable_offscreen,
-            env=cfg.env_name,
-            normalization_path=cfg.normalization_path,
-            low_dim_keys=cfg.env.wrappers.robomimic_lowdim.low_dim_keys,
-            dppo_path=cfg.dppo_path,
-        )
-        env = ObservationWrapperRobomimic(env, reward_offset=cfg.env.reward_offset)
+        if obs_mode == "hybrid_image":
+            low_dim_keys = cfg.env.wrappers.robomimic_image.low_dim_keys
+            image_keys = cfg.env.wrappers.robomimic_image.image_keys
+            env = make_robomimic_env(
+                render=enable_offscreen,
+                env=cfg.env_name,
+                normalization_path=cfg.normalization_path,
+                low_dim_keys=low_dim_keys,
+                image_keys=image_keys,
+                use_image_obs=True,
+                dppo_path=cfg.dppo_path,
+            )
+            env = ObservationWrapperRobomimicHybrid(
+                env,
+                low_dim_keys=low_dim_keys,
+                image_keys=image_keys,
+                normalization_path=cfg.normalization_path,
+                reward_offset=cfg.env.reward_offset,
+            )
+        else:
+            env = make_robomimic_env(
+                render=enable_offscreen,
+                env=cfg.env_name,
+                normalization_path=cfg.normalization_path,
+                low_dim_keys=cfg.env.wrappers.robomimic_lowdim.low_dim_keys,
+                use_image_obs=False,
+                dppo_path=cfg.dppo_path,
+            )
+            env = ObservationWrapperRobomimic(env, reward_offset=cfg.env.reward_offset)
     else:
         raise ValueError(f"Unsupported env_name: {cfg.env_name}")
     env = ActionChunkWrapper(env, cfg, max_episode_steps=cfg.env.max_episode_steps)
@@ -94,9 +117,8 @@ def _predict_action(model, cfg, obs: np.ndarray, base_policy, deterministic: boo
     if cfg.algorithm == "dsrl_sac":
         noise_action, _ = model.predict(obs, deterministic=deterministic)
         noise_action = np.asarray(noise_action, dtype=np.float32).reshape(1, cfg.act_steps, cfg.action_dim)
-        obs_t = torch.as_tensor(obs, device=cfg.device, dtype=torch.float32).reshape(1, -1)
         noise_t = torch.as_tensor(noise_action, device=cfg.device, dtype=torch.float32)
-        action = base_policy(obs_t, noise_t, return_numpy=True).reshape(-1)
+        action = base_policy(obs, noise_t, return_numpy=True).reshape(-1)
         return action.astype(np.float32)
     raise ValueError(f"Unsupported algorithm: {cfg.algorithm}")
 
@@ -192,12 +214,23 @@ def main():
         cfg.seed = int(args.seed)
 
     cfg.base_policy_path = _abs_path(str(cfg.base_policy_path))
+    if OmegaConf.select(cfg, "base_policy_ckpt") is not None:
+        cfg.base_policy_ckpt = _abs_path(str(cfg.base_policy_ckpt))
     cfg.normalization_path = _abs_path(str(cfg.normalization_path))
     cfg.dppo_path = _abs_path(str(cfg.dppo_path))
-    cfg.model.network_path = cfg.base_policy_path
+    if OmegaConf.select(cfg, "model.network_path") is not None:
+        cfg.model.network_path = cfg.base_policy_path
 
-    if not os.path.exists(cfg.base_policy_path):
-        raise FileNotFoundError(f"base_policy_path not found: {cfg.base_policy_path}")
+    backend = str(OmegaConf.select(cfg, "base_policy_backend") or "dppo").lower()
+    if backend == "diffusion_policy":
+        ckpt_path = OmegaConf.select(cfg, "base_policy_ckpt")
+        if ckpt_path is None:
+            ckpt_path = cfg.base_policy_path
+        if not os.path.exists(str(ckpt_path)):
+            raise FileNotFoundError(f"base_policy_ckpt not found: {ckpt_path}")
+    else:
+        if not os.path.exists(cfg.base_policy_path):
+            raise FileNotFoundError(f"base_policy_path not found: {cfg.base_policy_path}")
     if not os.path.exists(cfg.normalization_path):
         raise FileNotFoundError(f"normalization_path not found: {cfg.normalization_path}")
 

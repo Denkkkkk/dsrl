@@ -15,23 +15,28 @@ import robomimic.utils.env_utils as EnvUtils
 import robomimic.utils.obs_utils as ObsUtils
 
 # 处理cfg定义的low_dim_keys字段，
-def make_robomimic_env(render=False, env='square', normalization_path=None, low_dim_keys=None, dppo_path=None):
-	wrappers = OmegaConf.create({
-		'robomimic_lowdim': {
-			'normalization_path': normalization_path,
-			'low_dim_keys': low_dim_keys,
-		},
-	})
+def make_robomimic_env(
+	render=False,
+	env='square',
+	normalization_path=None,
+	low_dim_keys=None,
+	image_keys=None,
+	use_image_obs=False,
+	dppo_path=None,
+):
+	if use_image_obs:
+		wrappers = OmegaConf.create({})
+	else:
+		wrappers = OmegaConf.create({
+			'robomimic_lowdim': {
+				'normalization_path': normalization_path,
+				'low_dim_keys': low_dim_keys,
+			},
+		})
 	obs_modality_dict = {
-		"low_dim": (
-			wrappers.robomimic_image.low_dim_keys
-			if "robomimic_image" in wrappers
-			else wrappers.robomimic_lowdim.low_dim_keys
-		),
+		"low_dim": low_dim_keys,
 		"rgb": (
-			wrappers.robomimic_image.image_keys
-			if "robomimic_image" in wrappers
-			else None
+			image_keys if use_image_obs else None
 		),
 	}
 	if obs_modality_dict["rgb"] is None:
@@ -45,7 +50,7 @@ def make_robomimic_env(render=False, env='square', normalization_path=None, low_
 		env_meta=env_meta,
 		render=False,
 		render_offscreen=render,
-		use_image_obs=False,				# 不使用图像输入，也就是说dsrl在预测初始噪声的时候，只输入真实的state（即 low_dim_keys 定义的字段堆叠），不输入图像；如果设为True，则输入图像（image_keys定义的字段堆叠）+ low_dim_keys 定义的字段堆叠
+		use_image_obs=use_image_obs,				# 低维模式仅用 state，图像模式则同时请求相机观测
 	)
 	env.env.hard_reset = False
 	for wrapper, args in wrappers.items():
@@ -83,6 +88,112 @@ class ObservationWrapperRobomimic(gym.Env):
 		raw_obs, reward, done, info = self.env.step(action)
 		reward = (reward - self.reward_offset)
 		obs = raw_obs['state'].flatten()
+		return obs, reward, done, info
+
+	def render(self, **kwargs):
+		return self.env.render(**kwargs)
+
+
+class ObservationWrapperRobomimicHybrid(gym.Env):
+	def __init__(
+		self,
+		env,
+		low_dim_keys,
+		image_keys,
+		normalization_path,
+		reward_offset=1,
+	):
+		self.env = env
+		self.low_dim_keys = list(low_dim_keys)
+		self.image_keys = list(image_keys)
+		self.reward_offset = reward_offset
+		self.normalization = np.load(normalization_path)
+		self.obs_min = self.normalization["obs_min"]
+		self.obs_max = self.normalization["obs_max"]
+		self.action_min = self.normalization["action_min"]
+		self.action_max = self.normalization["action_max"]
+		self._lowdim_slices = []
+
+		obs_example = self._get_raw_obs_example()
+		obs_space = spaces.Dict()
+		offset = 0
+		for key in self.low_dim_keys:
+			dim = int(np.prod(obs_example[key].shape))
+			self._lowdim_slices.append((key, offset, offset + dim))
+			offset += dim
+			obs_space[key] = spaces.Box(
+				low=-np.ones(dim, dtype=np.float32),
+				high=np.ones(dim, dtype=np.float32),
+				dtype=np.float32,
+			)
+		for key in self.image_keys:
+			img = self._to_chw(obs_example[key])
+			obs_space[key] = spaces.Box(
+				low=np.zeros_like(img, dtype=np.float32),
+				high=np.ones_like(img, dtype=np.float32),
+				dtype=np.float32,
+			)
+
+		self.observation_space = obs_space
+		self.action_space = spaces.Box(
+			low=-np.ones_like(self.action_min, dtype=np.float32),
+			high=np.ones_like(self.action_max, dtype=np.float32),
+			dtype=np.float32,
+		)
+
+	def _get_raw_obs_example(self):
+		if hasattr(self.env, "get_observation"):
+			return self.env.get_observation()
+		return self.env.reset()
+
+	def seed(self, seed=None):
+		if seed is not None:
+			np.random.seed(seed=seed)
+		else:
+			np.random.seed()
+
+	def _to_chw(self, img):
+		img = np.asarray(img)
+		if img.ndim != 3:
+			raise ValueError(f"Expected 3D image, got shape {img.shape}")
+		if img.shape[0] != 3 and img.shape[-1] == 3:
+			img = np.transpose(img, (2, 0, 1))
+		img = img.astype(np.float32)
+		if img.max() > 1.0:
+			img = img / 255.0
+		return img
+
+	def _normalize_lowdim(self, raw_obs):
+		vec = np.concatenate([np.asarray(raw_obs[k]).reshape(-1) for k in self.low_dim_keys], axis=0)
+		vec = 2 * ((vec - self.obs_min) / (self.obs_max - self.obs_min + 1e-6) - 0.5)
+		obs = {}
+		for key, start, end in self._lowdim_slices:
+			obs[key] = vec[start:end].astype(np.float32)
+		return obs
+
+	def _process_obs(self, raw_obs):
+		obs = self._normalize_lowdim(raw_obs)
+		for key in self.image_keys:
+			obs[key] = self._to_chw(raw_obs[key]).astype(np.float32)
+		return obs
+
+	def _unnormalize_action(self, action):
+		action = (np.asarray(action) + 1.0) / 2.0
+		return action * (self.action_max - self.action_min) + self.action_min
+
+	def reset(self, **kwargs):
+		options = kwargs.get("options", {})
+		new_seed = options.get("seed", None)
+		if new_seed is not None:
+			self.seed(seed=new_seed)
+		raw_obs = self.env.reset()
+		return self._process_obs(raw_obs)
+
+	def step(self, action):
+		raw_action = self._unnormalize_action(action)
+		raw_obs, reward, done, info = self.env.step(raw_action)
+		reward = (reward - self.reward_offset)
+		obs = self._process_obs(raw_obs)
 		return obs, reward, done, info
 
 	def render(self, **kwargs):
@@ -146,11 +257,14 @@ class ActionChunkWrapper(gymnasium.Env):
 			high=np.tile(env.action_space.high, cfg.act_steps),
 			dtype=np.float32
 		)
-		self.observation_space = spaces.Box(
-			low=-np.ones(cfg.obs_dim),
-			high=np.ones(cfg.obs_dim),
-			dtype=np.float32
-		)
+		if isinstance(env.observation_space, spaces.Dict):
+			self.observation_space = env.observation_space
+		else:
+			self.observation_space = spaces.Box(
+				low=-np.ones(cfg.obs_dim),
+				high=np.ones(cfg.obs_dim),
+				dtype=np.float32
+			)
 		self.count = 0
 
 	def reset(self, seed=None):
@@ -201,13 +315,12 @@ class DiffusionPolicyEnvWrapper(VecEnvWrapper):
 			dtype=np.float32
 		)
 		self.obs_dim = cfg.obs_dim
-		self.observation_space = spaces.Box(
-			low=-np.ones(self.obs_dim),
-			high=np.ones(self.obs_dim),
-			dtype=np.float32
-		)
+		self.observation_space = env.observation_space
 		self.env = env
-		self.device = cfg.model.device
+		if hasattr(cfg, "model") and hasattr(cfg.model, "device"):
+			self.device = cfg.model.device
+		else:
+			self.device = cfg.device
 		self.base_policy = base_policy
 		self.obs = None
 
@@ -219,12 +332,28 @@ class DiffusionPolicyEnvWrapper(VecEnvWrapper):
 
 	def step_wait(self):
 		obs, rewards, dones, infos = self.venv.step_wait()
+		if isinstance(obs, dict):
+			self.obs = {
+				k: torch.as_tensor(v, device=self.device, dtype=torch.float32)
+				for k, v in obs.items()
+			}
+			obs_out = {
+				k: v.detach().cpu().numpy()
+				for k, v in self.obs.items()
+			}
+			return obs_out, rewards, dones, infos
 		self.obs = torch.tensor(obs, device=self.device, dtype=torch.float32)
 		obs_out = self.obs
 		return obs_out.detach().cpu().numpy(), rewards, dones, infos
 
 	def reset(self):
 		obs = self.venv.reset()
+		if isinstance(obs, dict):
+			self.obs = {
+				k: torch.as_tensor(v, device=self.device, dtype=torch.float32)
+				for k, v in obs.items()
+			}
+			return {k: v.detach().cpu().numpy() for k, v in self.obs.items()}
 		self.obs = torch.tensor(obs, device=self.device, dtype=torch.float32)
 		obs_out = self.obs
 		return obs_out.detach().cpu().numpy()

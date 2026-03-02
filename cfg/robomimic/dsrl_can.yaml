@@ -7,11 +7,15 @@ hydra:
 name: robomimic_can_dsrl_${now:%Y-%m-%d}_${now:%H-%M-%S}_${seed}  # 运行名（含时间戳与随机种子）
 logdir: ${log_dir}/robomimic-${algorithm}/${name}/${now:%Y-%m-%d}_${now:%H-%M-%S}_${seed} # 日志和输出的checkpoint文件位置
 base_policy_path: /home/lidongquan/lidongquan-data/dsrl/log/robomimic-pretrain/can/can_pre_diffusion_mlp_ta4_td20/2024-06-28_13-29-54/checkpoint/state_5000.pt  # 预训练扩散策略权重
+base_policy_backend: dppo  # dppo | diffusion_policy
+base_policy_ckpt: ${base_policy_path}  # 当 backend=diffusion_policy 时使用 .ckpt
+base_policy_use_ema: True  # diffusion_policy backend 是否优先使用 EMA 权重
 offline_data_path: /home/lidongquan/lidongquan-data/dsrl/log/robomimic/can_test/train_offline.npz  # 离线数据（可选，用于填充 replay buffer）
 dppo_path: /home/lidongquan/lidongquan-data/dsrl/dppo  # DPPO 子模块路径（robomimic env_meta 在此）
 normalization_path: /home/lidongquan/lidongquan-data/dsrl/log/robomimic/${env_name}/normalization.npz  # 观测/动作归一化统计
 
 algorithm: dsrl_na # 算法类型：dsrl_na 或 dsrl_sac
+policy_type: MlpPolicy  # 低维默认 MlpPolicy；图像混合模式建议 MultiInputPolicy
 
 seed: 1  # 随机种子
 device: cuda  # 训练设备（CPU/GPU）
@@ -31,6 +35,7 @@ save_model_interval: 10000  # checkpoint 保存频率（按训练步）
 save_replay_buffer: False  # 是否保存 replay buffer
 
 env:
+  obs_mode: lowdim  # lowdim | hybrid_image
   n_envs:  4  # 训练并行环境数
   n_eval_envs: 25  # 评估并行环境数
   name: ${env_name}  # 环境名称
@@ -46,6 +51,13 @@ env:
                     'robot0_eef_quat',
                     'robot0_gripper_qpos',
                     'object'] # 低维观测字段顺序（需与预处理一致），当use_image_obs=False时，DSRL 的条件输入就是这些字段的堆叠，
+    robomimic_image:
+      # 仅在 env.obs_mode=hybrid_image 时生效
+      low_dim_keys: ['robot0_eef_pos',
+                    'robot0_eef_quat',
+                    'robot0_gripper_qpos',
+                    'object']
+      image_keys: ['agentview_image', 'robot0_eye_in_hand_image']
     multi_step:
       n_obs_steps: ${cond_steps}  # 观测堆叠步数
       n_action_steps: ${act_steps}  # 动作块长度

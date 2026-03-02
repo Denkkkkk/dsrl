@@ -3,6 +3,9 @@ import wandb
 import numpy as np
 from stable_baselines3.common.callbacks import BaseCallback
 import hydra
+import os
+import dill
+from omegaconf import OmegaConf
 
 
 class DPPOBasePolicyWrapper:
@@ -22,10 +25,75 @@ class DPPOBasePolicyWrapper:
 		return diffused_actions	
 
 
+class DiffusionPolicyBasePolicyWrapper:
+	def __init__(self, base_policy, device):
+		self.base_policy = base_policy
+		self.device = torch.device(device)
+
+	def _to_obs_dict(self, obs):
+		if isinstance(obs, dict):
+			obs_dict = {}
+			for key, value in obs.items():
+				tensor = torch.as_tensor(value, device=self.device, dtype=torch.float32)
+				# Convert [B, ...] to [B, To=1, ...]
+				if tensor.ndim in (2, 4):
+					tensor = tensor.unsqueeze(1)
+				obs_dict[key] = tensor
+			return obs_dict
+
+		tensor = torch.as_tensor(obs, device=self.device, dtype=torch.float32)
+		if tensor.ndim == 2:
+			tensor = tensor.unsqueeze(1)
+		return {"state": tensor}
+
+	def __call__(self, obs, initial_noise, return_numpy=True):
+		obs_dict = self._to_obs_dict(obs)
+		initial_noise = torch.as_tensor(initial_noise, device=self.device, dtype=torch.float32)
+		with torch.no_grad():
+			result = self.base_policy.predict_action(obs_dict, initial_noise=initial_noise)
+		diffused_actions = result["action"].detach()
+		if return_numpy:
+			diffused_actions = diffused_actions.cpu().numpy()
+		return diffused_actions
+
+
+def _load_diffusion_policy_from_ckpt(cfg):
+	ckpt_path = OmegaConf.select(cfg, "base_policy_ckpt")
+	if ckpt_path is None:
+		ckpt_path = cfg.base_policy_path
+	ckpt_path = os.path.abspath(str(ckpt_path))
+	if not os.path.exists(ckpt_path):
+		raise FileNotFoundError(f"Diffusion policy checkpoint not found: {ckpt_path}")
+
+	device = str(OmegaConf.select(cfg, "device") or "cpu")
+	with open(ckpt_path, "rb") as f:
+		payload = torch.load(f, pickle_module=dill, map_location=device)
+	ws_cfg = payload["cfg"]
+	workspace_cls = hydra.utils.get_class(ws_cfg._target_)
+	workspace = workspace_cls(ws_cfg)
+	workspace.load_payload(payload, exclude_keys=None, include_keys=None)
+
+	use_ema_cfg = OmegaConf.select(cfg, "base_policy_use_ema")
+	use_ema = True if use_ema_cfg is None else bool(use_ema_cfg)
+	if use_ema and hasattr(workspace, "ema_model") and workspace.ema_model is not None:
+		policy = workspace.ema_model
+	else:
+		policy = workspace.model
+
+	policy = policy.to(device)
+	policy.eval()
+	return DiffusionPolicyBasePolicyWrapper(policy, device=device)
+
+
 def load_base_policy(cfg):
-	base_policy = hydra.utils.instantiate(cfg.model)
-	base_policy = base_policy.eval()
-	return DPPOBasePolicyWrapper(base_policy)
+	backend = str(OmegaConf.select(cfg, "base_policy_backend") or "dppo").lower()
+	if backend == "dppo":
+		base_policy = hydra.utils.instantiate(cfg.model)
+		base_policy = base_policy.eval()
+		return DPPOBasePolicyWrapper(base_policy)
+	if backend == "diffusion_policy":
+		return _load_diffusion_policy_from_ckpt(cfg)
+	raise ValueError(f"Unsupported base_policy_backend: {backend}")
 
 
 class LoggingCallback(BaseCallback):
@@ -119,7 +187,11 @@ class LoggingCallback(BaseCallback):
 				rew_ep = np.zeros(self.num_eval_env)
 				for i in range(self.eval_episodes):
 					obs = env.reset()
-					success_i = np.zeros(obs.shape[0])
+					if isinstance(obs, dict):
+						n_obs = next(iter(obs.values())).shape[0]
+					else:
+						n_obs = obs.shape[0]
+					success_i = np.zeros(n_obs)
 					r = []
 					for _ in range(self.max_steps):
 						if self.algorithm == 'dsrl_sac':
@@ -168,7 +240,14 @@ def collect_rollouts(model, env, num_steps, base_policy, cfg):
 		if cfg.algorithm == 'dsrl_sac':
 			noise[noise < -cfg.train.action_magnitude] = -cfg.train.action_magnitude
 			noise[noise > cfg.train.action_magnitude] = cfg.train.action_magnitude
-		action = base_policy(torch.tensor(obs, device=cfg.device, dtype=torch.float32), noise)
+		if isinstance(obs, dict):
+			obs_input = {
+				k: torch.as_tensor(v, device=cfg.device, dtype=torch.float32)
+				for k, v in obs.items()
+			}
+		else:
+			obs_input = torch.tensor(obs, device=cfg.device, dtype=torch.float32)
+		action = base_policy(obs_input, noise)
 		next_obs, reward, done, info = env.step(action)
 		if cfg.algorithm == 'dsrl_na':
 			action_store = action

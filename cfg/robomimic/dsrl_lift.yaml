@@ -7,9 +7,13 @@ hydra:
 name: robomimic_lift_dsrl_${now:%Y-%m-%d}_${now:%H-%M-%S}_${seed}
 logdir: ${log_dir}/robomimic-${algorithm}/${name}/${now:%Y-%m-%d}_${now:%H-%M-%S}_${seed}
 base_policy_path: ./log/robomimic-pretrain/lift/lift_pre_diffusion_mlp_ta4_td20/2024-06-28_14-47-58/checkpoint/state_5000.pt
+base_policy_backend: dppo
+base_policy_ckpt: ${base_policy_path}
+base_policy_use_ema: True
 normalization_path: ./log/robomimic/${env_name}/normalization.npz
 dppo_path: ./dppo
 algorithm: dsrl_na
+policy_type: MlpPolicy
 
 seed: 1
 device: cuda
@@ -29,6 +33,7 @@ save_model_interval: 10000
 save_replay_buffer: False
 
 env:
+  obs_mode: lowdim
   n_envs:  4
   n_eval_envs: 25
   name: ${env_name}
@@ -44,6 +49,12 @@ env:
                     'robot0_eef_quat',
                     'robot0_gripper_qpos',
                     'object'] 
+    robomimic_image:
+      low_dim_keys: ['robot0_eef_pos',
+                    'robot0_eef_quat',
+                    'robot0_gripper_qpos',
+                    'object']
+      image_keys: ['agentview_image', 'robot0_eye_in_hand_image']
     multi_step:
       n_obs_steps: ${cond_steps}
       n_action_steps: ${act_steps}
