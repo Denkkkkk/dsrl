@@ -29,16 +29,34 @@ class DiffusionPolicyBasePolicyWrapper:
 	def __init__(self, base_policy, device):
 		self.base_policy = base_policy
 		self.device = torch.device(device)
+		self.expected_obs_keys = None
+		normalizer = getattr(base_policy, "normalizer", None)
+		if normalizer is not None and hasattr(normalizer, "params_dict"):
+			keys = [k for k in normalizer.params_dict.keys() if k != "action"]
+			if len(keys) > 0:
+				self.expected_obs_keys = list(keys)
 
 	def _to_obs_dict(self, obs):
 		if isinstance(obs, dict):
 			obs_dict = {}
-			for key, value in obs.items():
+			keys = self.expected_obs_keys if self.expected_obs_keys is not None else list(obs.keys())
+			for key in keys:
+				if key not in obs:
+					continue
+				value = obs[key]
 				tensor = torch.as_tensor(value, device=self.device, dtype=torch.float32)
 				# Convert [B, ...] to [B, To=1, ...]
 				if tensor.ndim in (2, 4):
 					tensor = tensor.unsqueeze(1)
+				# Handle uint8 image observations from SB3 dict envs.
+				if tensor.ndim >= 4 and torch.max(tensor) > 1.0:
+					tensor = tensor / 255.0
 				obs_dict[key] = tensor
+			if len(obs_dict) == 0:
+				raise KeyError(
+					f"No matching observation keys for diffusion policy. "
+					f"expected={self.expected_obs_keys}, got={list(obs.keys())}"
+				)
 			return obs_dict
 
 		tensor = torch.as_tensor(obs, device=self.device, dtype=torch.float32)

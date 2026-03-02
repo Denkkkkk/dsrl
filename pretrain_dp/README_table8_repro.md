@@ -12,13 +12,19 @@ This document describes the strict setup implemented for:
 Use the repo root:
 
 ```bash
-cd /home/lidongquan/lidongquan-data/dsrl
+cd /path/to/dsrl
 ```
 
 Use the diffusion-policy training script:
 
 ```bash
 bash pretrain_dp/run_pretrain_close_lowest_drawer_table8_img.sh
+```
+
+Image-only base policy variant (no `qpos` in DP observation):
+
+```bash
+bash pretrain_dp/run_pretrain_close_lowest_drawer_table8_imgonly.sh
 ```
 
 Optional overrides:
@@ -29,6 +35,14 @@ RUN_NAME=table8_close_lowest \
 bash pretrain_dp/run_pretrain_close_lowest_drawer_table8_img.sh
 ```
 
+For image-only:
+
+```bash
+DEVICE=cuda:0 MAX_UPDATES=3500 MAX_EPISODES=10 USE_WANDB=false \
+RUN_NAME=table8_close_lowest_imgonly \
+bash pretrain_dp/run_pretrain_close_lowest_drawer_table8_imgonly.sh
+```
+
 ## 2) What this runs
 
 The script launches:
@@ -36,6 +50,12 @@ The script launches:
 - `diffusion_policy/train.py`
 - config: `train_diffusion_transformer_aloha_table8`
 - task config: `task/aloha_close_lowest_image`
+
+Image-only variant launches:
+
+- `diffusion_policy/train.py`
+- config: `train_diffusion_transformer_aloha_table8_imgonly`
+- task config: `task/aloha_close_lowest_image_only`
 
 Dataset source defaults to:
 
@@ -66,6 +86,12 @@ Configured in `diffusion_policy/diffusion_policy/config/train_diffusion_transfor
 - Transformer: `n_layer=3`, `n_head=1`, `n_emb=1024`, `dim_feedforward=512`
 - crop shape: `[216, 288]` for `240x320` input
 
+Image-only counterpart:
+
+- `diffusion_policy/diffusion_policy/config/train_diffusion_transformer_aloha_table8_imgonly.yaml`
+- task only keeps 4 RGB cameras in `shape_meta.obs`
+- `qpos` is removed from DP observation input
+
 ## 5) DSRL integration
 
 The trained `.ckpt` can be used directly as DSRL base policy:
@@ -78,21 +104,33 @@ The trained `.ckpt` can be used directly as DSRL base policy:
 
 ## 6) Offline eval (single episode)
 
-Use the fixed Python env (system `python` may miss `cv2`):
+Use your project Python env:
 
 ```bash
-/home/lidongquan/.conda/envs/dsrl/bin/python \
-  /home/lidongquan/lidongquan-data/dsrl/diffusion_policy/tools/infer_aloha_ckpt_compare.py \
-  --ckpt /home/lidongquan/lidongquan-data/dsrl/logs/aloha-pretrain/table8_aloha_close_lowest_diffusion_transformer_hybrid/checkpoints/state_3500.ckpt \
+python diffusion_policy/tools/infer_aloha_ckpt_compare.py \
+  --ckpt logs/aloha-pretrain/table8_aloha_close_lowest_diffusion_transformer_hybrid/checkpoints/state_3500.ckpt \
   --episode_idx 0 \
   --device cuda:0 \
   --print_every 50 \
   --max_print_steps 20 \
-  --save_csv /home/lidongquan/lidongquan-data/dsrl/results/aloha_offline_eval/ep_0_state3500.csv \
-  --save_json /home/lidongquan/lidongquan-data/dsrl/results/aloha_offline_eval/ep_0_state3500.json
+  --save_csv results/aloha_offline_eval/ep_0_state3500.csv \
+  --save_json results/aloha_offline_eval/ep_0_state3500.json
 ```
 
 If both `--save_csv` and `--save_json` are omitted, the tool auto-saves to:
 
-- `/home/lidongquan/lidongquan-data/dsrl/results/aloha_offline_eval/ep_<EP_IDX>_state3500.csv`
-- `/home/lidongquan/lidongquan-data/dsrl/results/aloha_offline_eval/ep_<EP_IDX>_state3500.json`
+- `results/aloha_offline_eval/ep_<EP_IDX>_state3500.csv`
+- `results/aloha_offline_eval/ep_<EP_IDX>_state3500.json`
+
+## 7) Paper Notes (C.4)
+
+For the statement "pi_dp input is image-only", the paper does not contain that exact sentence.
+Closest evidence:
+
+- PDF page 22, C.4.1 lines 53-54: single-task pi_dp is a CNN-based diffusion policy.
+- PDF page 23, Table 8 lines 13 and 26: image encoder is ResNet-18 for pi_dp.
+- PDF page 22, C.4.2 lines 74-75: multi-task pi_dp uses image-goal conditioning.
+
+Related but different statement:
+
+- PDF page 23 lines 71-73: DSRL/RLPD input features are proprioceptive state plus image features from pi_dp's pretrained ResNet encoder.
