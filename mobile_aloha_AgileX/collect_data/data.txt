@@ -1,0 +1,186 @@
+{'left': {'position': array([0.31892382, 0.29778002, 0.82315221]), 'orientation': array([ 0.07355041,  0.03298088,  0.07355041, -0.99636674])}, 'right': {'position': array([ 0.31978456, -0.29497562,  0.79416542]), 'orientation': array([-0.05453428, -0.07049868, -0.05453428, -0.99593645])}}
+{'joint_angle_degree': {'left': array([-0.08525944,  0.01163483,  0.13714027, -0.06313419, -0.14476967,
+       -0.14019203,  1.58941746]), 'right': array([ 0.19398022,  0.00629425,  0.09746742, -0.23670578,  0.21000195,
+        0.13866615,  1.33115864])}, 'joint_coordinate': {'left': array([[ 0.233     ,  0.3       ,  0.6878    ],
+       [ 0.25292735,  0.29829688,  0.728     ],
+       [-0.01009589,  0.32077659,  0.73107152],
+       [ 0.22510978,  0.30067501,  0.81729923],
+       [ 0.28545516,  0.29652178,  0.90373706],
+       [ 0.31892382,  0.29778002,  0.82315221]]), 'right': array([[ 0.233     , -0.307     ,  0.6878    ],
+       [ 0.2526249 , -0.30314468,  0.728     ],
+       [-0.00641859, -0.35403389,  0.72966167],
+       [ 0.22798477, -0.30798465,  0.80773557],
+       [ 0.30336643, -0.29215623,  0.87982842],
+       [ 0.31978456, -0.29497562,  0.79416542]])}}
+
+{'left': {'position': array([0.31892409, 0.29781233, 0.82311616]), 'orientation': array([ 0.07373541,  0.03283533,  0.07373541, -0.99634177])}, 'right': {'position': array([ 0.31966184, -0.31993639,  0.79420009]), 'orientation': array([-0.06425923, -0.06181249, -0.06425923, -0.98397934])}}
+
+{'left': array([[[ 28,  18,  26],
+        [ 28,  18,  26],
+        [ 28,  18,  26],
+        ...,
+        [ 39,  32,  39],
+        [ 36,  30,  32],
+        [ 22,  16,  18]],
+
+       [[ 28,  18,  26],
+        [ 28,  18,  26],
+        [ 28,  18,  26],
+        ...,
+        [ 33,  26,  33],
+        [ 30,  24,  26],
+        [ 31,  25,  27]],
+
+       [[ 28,  18,  26],
+        [ 28,  18,  26],
+        [ 28,  18,  26],
+        ...,
+        [ 26,  19,  27],
+        [ 23,  17,  21],
+        [ 40,  34,  38]],
+
+       ...,
+
+       [[196, 195, 200],
+        [161, 160, 165],
+        [169, 169, 169],
+        ...,
+        [166, 163, 154],
+        [165, 162, 153],
+        [165, 162, 153]],
+
+       [[197, 196, 201],
+        [163, 162, 167],
+        [170, 170, 170],
+        ...,
+        [164, 161, 152],
+        [163, 160, 151],
+        [163, 160, 151]],
+
+       [[202, 201, 206],
+        [167, 166, 171],
+        [174, 174, 174],
+        ...,
+        [163, 160, 151],
+        [162, 159, 150],
+        [162, 159, 150]]], dtype=uint8), 'right': array([[[ 25,  15,  26],
+        [ 25,  15,  26],
+        [ 26,  16,  27],
+        ...,
+        [ 92,  98, 122],
+        [ 75,  81, 105],
+        [ 82,  88, 114]],
+
+       [[ 25,  15,  26],
+        [ 25,  15,  26],
+        [ 26,  16,  27],
+        ...,
+        [ 87,  93, 117],
+        [ 71,  77, 101],
+        [ 88,  94, 120]],
+
+       [[ 25,  15,  26],
+        [ 25,  15,  26],
+        [ 26,  16,  27],
+        ...,
+        [ 83,  89, 113],
+        [ 69,  75,  99],
+        [ 90,  96, 122]],
+
+       ...,
+
+       [[159, 150, 155],
+        [140, 131, 136],
+        [140, 130, 131],
+        ...,
+        [135, 125, 116],
+        [135, 125, 116],
+        [135, 125, 116]],
+
+       [[161, 150, 156],
+        [143, 132, 138],
+        [143, 131, 133],
+        ...,
+        [139, 129, 120],
+        [140, 130, 121],
+        [140, 130, 121]],
+
+       [[168, 157, 163],
+        [149, 136, 143],
+        [148, 136, 138],
+        ...,
+        [143, 133, 124],
+        [144, 134, 125],
+        [145, 135, 126]]], dtype=uint8), 'middle': array([[[132, 135, 144],
+        [107, 110, 119],
+        [106, 109, 118],
+        ...,
+        [ 40,  34,  44],
+        [ 36,  30,  42],
+        [ 73,  67,  79]],
+
+       [[104, 104, 114],
+        [ 79,  79,  89],
+        [ 78,  78,  88],
+        ...,
+        [ 38,  32,  42],
+        [ 36,  30,  42],
+        [ 74,  68,  80]],
+
+       [[ 94,  92, 103],
+        [ 71,  69,  80],
+        [ 70,  68,  79],
+        ...,
+        [ 36,  30,  40],
+        [ 35,  29,  41],
+        [ 76,  70,  82]],
+
+       ...,
+
+       [[ 39, 113, 255],
+        [ 38, 109, 255],
+        [ 35, 106, 255],
+        ...,
+        [ 34,  89, 254],
+        [ 34,  89, 254],
+        [ 33,  87, 255]],
+
+       [[ 42, 108, 255],
+        [ 39, 105, 255],
+        [ 37, 100, 255],
+        ...,
+        [ 33,  91, 253],
+        [ 33,  91, 253],
+        [ 33,  90, 255]],
+
+       [[ 37,  98, 255],
+        [ 34,  95, 255],
+        [ 34,  92, 255],
+        ...,
+        [ 36,  96, 255],
+        [ 36,  95, 255],
+        [ 36,  95, 255]]], dtype=uint8)}
+        
+  File "/home/mobilealoha/cobot_magic/collect_data/collect_all.py", line 833, in <module>
+    main()
+  File "/home/mobilealoha/cobot_magic/collect_data/collect_all.py", line 829, in main
+    save_data_json(args, timesteps, actions, dataset_path)
+  File "/home/mobilealoha/cobot_magic/collect_data/collect_all.py", line 168, in save_data_json
+    json.dump(data_list, file, indent=4)
+  File "/home/mobilealoha/miniconda3/envs/aloha/lib/python3.8/json/__init__.py", line 179, in dump
+    for chunk in iterable:
+  File "/home/mobilealoha/miniconda3/envs/aloha/lib/python3.8/json/encoder.py", line 429, in _iterencode
+    yield from _iterencode_list(o, _current_indent_level)
+  File "/home/mobilealoha/miniconda3/envs/aloha/lib/python3.8/json/encoder.py", line 325, in _iterencode_list
+    yield from chunks
+  File "/home/mobilealoha/miniconda3/envs/aloha/lib/python3.8/json/encoder.py", line 405, in _iterencode_dict
+    yield from chunks
+  File "/home/mobilealoha/miniconda3/envs/aloha/lib/python3.8/json/encoder.py", line 405, in _iterencode_dict
+    yield from chunks
+  File "/home/mobilealoha/miniconda3/envs/aloha/lib/python3.8/json/encoder.py", line 405, in _iterencode_dict
+    yield from chunks
+  File "/home/mobilealoha/miniconda3/envs/aloha/lib/python3.8/json/encoder.py", line 438, in _iterencode
+    o = _default(o)
+  File "/home/mobilealoha/miniconda3/envs/aloha/lib/python3.8/json/encoder.py", line 179, in default
+    raise TypeError(f'Object of type {o.__class__.__name__} '
+TypeError: Object of type ndarray is not JSON serializable
