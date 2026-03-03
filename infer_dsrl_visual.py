@@ -185,7 +185,7 @@ def parse_args():
     parser.add_argument(
         "--video-dir",
         type=str,
-        default="/home/lidongquan/lidongquan-data/dsrl/traj_vision",
+        default="./dsrl/traj_vision",
         help="Directory for exported videos",
     )
     parser.add_argument("--video-fps", type=int, default=30, help="Video fps")
