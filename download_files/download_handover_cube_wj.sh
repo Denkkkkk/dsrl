@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-TARGET="/home/lidongquan/lidongquan-data/dsrl/datasets/handover_cube_wj"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
+
+TARGET="${TARGET:-${ROOT_DIR}/datasets/handover_cube_wj}"
 
 if [ ! -d "$TARGET/.git" ]; then
   mkdir -p "$(dirname "$TARGET")"

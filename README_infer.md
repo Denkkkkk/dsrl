@@ -95,7 +95,7 @@ The project now supports loading base policy from `diffusion_policy` `.ckpt` dir
 Set in your config:
 
 - `base_policy_backend: diffusion_policy`
-- `base_policy_ckpt: /abs/path/to/state_3500.ckpt`
+- `base_policy_ckpt: logs/.../checkpoints/state_3500.ckpt`
 - `base_policy_use_ema: True`
 
 For image-hybrid observation:
@@ -111,23 +111,24 @@ For lowdim compatibility:
 
 ## ALOHA Offline Eval (single episode)
 
-Use the fixed Python env:
+Run from repo root:
 
 ```bash
-/home/lidongquan/.conda/envs/dsrl/bin/python \
-  /home/lidongquan/lidongquan-data/dsrl/diffusion_policy/tools/infer_aloha_ckpt_compare.py \
-  --ckpt /home/lidongquan/lidongquan-data/dsrl/logs/aloha-pretrain/table8_aloha_close_lowest_diffusion_transformer_hybrid/checkpoints/state_3500.ckpt \
+cd /path/to/dsrl
+
+python diffusion_policy/tools/infer_aloha_ckpt_compare.py \
+  --ckpt logs/aloha-pretrain/table8_aloha_close_lowest_diffusion_transformer_hybrid/checkpoints/state_3500.ckpt \
   --episode_idx 0 \
   --device cuda:0 \
   --print_every 50 \
   --max_print_steps 20 \
-  --save_csv /home/lidongquan/lidongquan-data/dsrl/results/aloha_offline_eval/ep_0_state3500.csv \
-  --save_json /home/lidongquan/lidongquan-data/dsrl/results/aloha_offline_eval/ep_0_state3500.json
+  --save_csv results/aloha_offline_eval/ep_0_state3500.csv \
+  --save_json results/aloha_offline_eval/ep_0_state3500.json
 ```
 
 If `cuda:0` is not available, the script will fall back to CPU automatically.
 
 If both `--save_csv` and `--save_json` are omitted, outputs are auto-saved to:
 
-- `/home/lidongquan/lidongquan-data/dsrl/results/aloha_offline_eval/ep_<EP_IDX>_state3500.csv`
-- `/home/lidongquan/lidongquan-data/dsrl/results/aloha_offline_eval/ep_<EP_IDX>_state3500.json`
+- `results/aloha_offline_eval/ep_<EP_IDX>_state3500.csv`
+- `results/aloha_offline_eval/ep_<EP_IDX>_state3500.json`

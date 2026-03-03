@@ -1,4 +1,10 @@
-OUT="/home/lidongquan/lidongquan-data/dsrl/datasets/close_the_middle_drawer"
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
+
+OUT="${OUT:-${ROOT_DIR}/datasets/close_the_middle_drawer}"
 mkdir -p "$OUT"
 
 curl -sL "https://huggingface.co/api/datasets/zhou410/close_lower_dawer1/tree/main?recursive=1" \

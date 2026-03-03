@@ -26,6 +26,10 @@ wandb/
 dppo/log/
 dppo/checkpoints/
 checkpoints/
+.catkin_tools/
+build/
+devel/
+*.log
 
 # Setuptools distribution and build folders.
 /dist/

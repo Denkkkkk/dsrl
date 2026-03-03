@@ -10,7 +10,13 @@ else
   echo "Cannot locate repo root from script directory: ${SCRIPT_DIR}" >&2
   exit 1
 fi
-PYTHON_BIN="${PYTHON_BIN:-/home/lidongquan/.conda/envs/dsrl/bin/python}"
+if [[ -z "${PYTHON_BIN:-}" ]]; then
+  if command -v python3 >/dev/null 2>&1; then
+    PYTHON_BIN="python3"
+  else
+    PYTHON_BIN="python"
+  fi
+fi
 
 INPUT_DIR="${INPUT_DIR:-${ROOT_DIR}/datasets/close_the_lowest_drawer}"
 MAX_EPISODES="${MAX_EPISODES:-10}"
