@@ -197,3 +197,79 @@ python diffusion_policy/tools/aloha_link_pose_publisher.py \
   --topic_ns / \
   --rate_hz 50
 ```
+
+## Docker (CUDA 12.6 + ROS Noetic + DSRL)
+
+Build image from repo root:
+
+```bash
+cd /path/to/dsrl
+export http_proxy="http://127.0.0.1:7890"
+export https_proxy="http://127.0.0.1:7890"
+
+docker build --progress=plain --network=host \
+  --build-arg http_proxy="$http_proxy" \
+  --build-arg https_proxy="$https_proxy" \
+  --build-arg HTTP_PROXY="$http_proxy" \
+  --build-arg HTTPS_PROXY="$https_proxy" \
+  -t dsrl-aloha:noetic-cu126 \
+  -f Dockerfile .
+```
+
+Run container with GPU, X11, repo bind mount, and catkin cache volumes:
+
+```bash
+xhost +local:root
+docker run --rm -it \
+  --gpus all \
+  --network host \
+  --ipc host \
+  -e DISPLAY=$DISPLAY \
+  -e QT_X11_NO_MITSHM=1 \
+  -e NVIDIA_DRIVER_CAPABILITIES=all \
+  -v /tmp/.X11-unix:/tmp/.X11-unix:rw \
+  -v $PWD:/workspace/dsrl \
+  -v dsrl_catkin_build:/workspace/dsrl/aloha_sim_ws/build \
+  -v dsrl_catkin_devel:/workspace/dsrl/aloha_sim_ws/devel \
+  dsrl-aloha:noetic-cu126
+```
+
+Inside container:
+
+1) Start RViz:
+
+```bash
+roslaunch cfg/aloha_real/aloha_rviz_replay.launch
+```
+
+2) Start joint bridge:
+
+```bash
+python diffusion_policy/tools/aloha_joint_topics_to_joint_states.py \
+  --topics_yaml cfg/aloha_real/ros_topics.yaml \
+  --joint_source master \
+  --arm_pair flfr \
+  --joint_layout pose_control_7d \
+  --gripper_input auto \
+  --joint_states_topic /joint_states \
+  --publish_hz 30
+```
+
+3) Replay one episode:
+
+```bash
+python diffusion_policy/tools/aloha_replay_hdf5_to_real_topics.py \
+  --dataset_dir datasets/close_the_lowest_drawer \
+  --episode_idx 0 \
+  --topics_yaml cfg/aloha_real/ros_topics.yaml \
+  --rate_hz 10 \
+  --publish_master \
+  --publish_puppet \
+  --publish_images
+```
+
+For DSRL commands in the micromamba Python 3.9 environment, use `python_dsrl`:
+
+```bash
+python_dsrl train_dsrl.py --config-path cfg/robomimic --config-name dsrl_can.yaml
+```
