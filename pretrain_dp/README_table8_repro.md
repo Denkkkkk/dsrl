@@ -21,7 +21,7 @@ Use the diffusion-policy training script:
 bash pretrain_dp/run_pretrain_close_lowest_drawer_table8_img.sh
 ```
 
-Image-only base policy variant (no `qpos` in DP observation):
+Image+state relative-joint target variant (legacy script filename):
 
 ```bash
 bash pretrain_dp/run_pretrain_close_lowest_drawer_table8_imgonly.sh
@@ -35,7 +35,7 @@ RUN_NAME=table8_close_lowest \
 bash pretrain_dp/run_pretrain_close_lowest_drawer_table8_img.sh
 ```
 
-For image-only:
+For image+state relative-joint target:
 
 ```bash
 DEVICE=cuda:0 MAX_UPDATES=3500 MAX_EPISODES=10 USE_WANDB=false \
@@ -51,11 +51,11 @@ The script launches:
 - config: `train_diffusion_transformer_aloha_table8`
 - task config: `task/aloha_close_lowest_image`
 
-Image-only variant launches:
+Legacy `imgonly` script now launches:
 
 - `diffusion_policy/train.py`
-- config: `train_diffusion_transformer_aloha_table8_imgonly`
-- task config: `task/aloha_close_lowest_image_only`
+- config: `train_diffusion_transformer_aloha_table8_imgqpos_rel`
+- task config: `task/aloha_close_lowest_image_qpos_rel`
 
 Dataset source defaults to:
 
@@ -86,11 +86,12 @@ Configured in `diffusion_policy/diffusion_policy/config/train_diffusion_transfor
 - Transformer: `n_layer=3`, `n_head=1`, `n_emb=1024`, `dim_feedforward=512`
 - crop shape: `[216, 288]` for `240x320` input
 
-Image-only counterpart:
+Image+state relative-joint counterpart:
 
-- `diffusion_policy/diffusion_policy/config/train_diffusion_transformer_aloha_table8_imgonly.yaml`
-- task only keeps 4 RGB cameras in `shape_meta.obs`
-- `qpos` is removed from DP observation input
+- `diffusion_policy/diffusion_policy/config/train_diffusion_transformer_aloha_table8_imgqpos_rel.yaml`
+- task keeps 4 RGB cameras plus `qpos` in `shape_meta.obs`
+- dataset target is transformed from absolute command to `action - qpos`
+- rollout / real inference converts predicted delta back to absolute joint command before publishing
 
 ## 5) DSRL integration
 

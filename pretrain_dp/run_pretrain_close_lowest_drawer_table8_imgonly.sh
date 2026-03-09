@@ -27,7 +27,7 @@ TRAIN_WORKERS="${TRAIN_WORKERS:-8}"
 VAL_WORKERS="${VAL_WORKERS:-4}"
 USE_WANDB="${USE_WANDB:-true}"
 RUN_TS="$(date +%Y%m%d_%H%M%S)"
-RUN_NAME="${RUN_NAME:-table8_aloha_close_lowest_diffusion_transformer_hybrid_imgonly_${RUN_TS}}"
+RUN_NAME="${RUN_NAME:-table8_aloha_close_lowest_diffusion_transformer_hybrid_imgqpos_rel_${RUN_TS}}"
 RUN_DIR="${RUN_DIR:-${ROOT_DIR}/logs/aloha-pretrain/${RUN_NAME}}"
 
 if [[ ! -d "${INPUT_DIR}" ]]; then
@@ -60,7 +60,7 @@ if int(np.__version__.split(".")[0]) >= 2:
 print("Preflight OK")
 PY
 
-echo "[1/2] Start diffusion_policy training (Table-8 image-only settings)"
+echo "[1/2] Start diffusion_policy training (Table-8 image+state, relative-joint target settings)"
 cd "${ROOT_DIR}/diffusion_policy"
 
 if [[ "${USE_WANDB}" == "true" ]]; then
@@ -70,7 +70,7 @@ else
 fi
 
 "${PYTHON_BIN}" train.py \
-  --config-name=train_diffusion_transformer_aloha_table8_imgonly \
+  --config-name=train_diffusion_transformer_aloha_table8_imgqpos_rel \
   task.dataset_path="${INPUT_DIR}" \
   task.dataset.max_train_episodes="${MAX_EPISODES}" \
   dataloader.batch_size="${TRAIN_BS}" \

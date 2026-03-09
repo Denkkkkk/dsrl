@@ -416,3 +416,110 @@ Updated: 2026-03-06
 - 这 23 维不是机械臂 7 个关节角。
 - 当前 `square` 仿真环境用的是 `OSC_POSE + control_delta=true`，所以 policy 输出末端 delta 后，环境内部 controller 会负责往底层控制映射。
 - 你不需要在这条仿真训练链里自己再写一个外部 IK；只有在真实部署接口只接受 joint command 时，才需要额外的 IK / 控制桥接层。
+
+## Q8. `object` 这种 14 维任务物体状态，不就是纯纯作弊吗？
+
+如果你的标准是“策略不能直接看到 simulator 里的物体真值状态，而应该只靠相机 / 可用传感器自己推断”，那答案是：
+
+- 对，`object` 属于 privileged state。
+- 在“纯视觉”或“真实机器人可部署”这个标准下，它确实可以叫作弊。
+
+但如果你的标准是“是否符合这个 benchmark 赛道的约定”，那答案要分开说：
+
+- 在 robomimic 的 `lowdim / state-based` 赛道里，这不叫作弊，而是任务定义本来就给了 state observation。
+- 在 `image` 赛道里，如果还把 `object` 塞进去，那就会明显变成“带 privileged state 的 hybrid 设置”，不再是严格意义上的 image-only / vision-only。
+
+### 1. 为什么说 `object` 是 privileged state
+
+- `square_lowdim` 官方配置明确把 `object` 放进 observation：
+  - [diffusion_policy/diffusion_policy/config/task/square_lowdim.yaml](/home/mobilealoha/文档/lidongquan-data/dsrl/diffusion_policy/diffusion_policy/config/task/square_lowdim.yaml#L7)
+- robomimic 环境包装器里，`object` 直接来自 simulator observation 里的 `object-state`：
+  - [/home/mobilealoha/miniconda3/envs/dsrl/lib/python3.9/site-packages/robomimic/envs/env_robosuite.py](/home/mobilealoha/miniconda3/envs/dsrl/lib/python3.9/site-packages/robomimic/envs/env_robosuite.py#L194)
+  - [/home/mobilealoha/miniconda3/envs/dsrl/lib/python3.9/site-packages/robomimic/envs/env_robosuite.py](/home/mobilealoha/miniconda3/envs/dsrl/lib/python3.9/site-packages/robomimic/envs/env_robosuite.py#L195)
+
+这类信息的本质是：
+
+- 物体在哪里
+- 物体怎么朝向
+- 甚至可能包含一些和目标相关的相对量
+
+这些东西在仿真里可以直接读真值，在真机上通常拿不到同等质量的“免费真值”。
+所以从“感知公平性”角度，它当然是 privileged。
+
+### 2. 但 lowdim benchmark 本来就在研究“已知状态下的控制 / 策略学习”
+
+- robomimic / diffusion_policy 一直把 `lowdim` 和 `image` 分成不同 task config。
+- `square_lowdim` 是 state-based 赛道：
+  - [diffusion_policy/diffusion_policy/config/task/square_lowdim.yaml](/home/mobilealoha/文档/lidongquan-data/dsrl/diffusion_policy/diffusion_policy/config/task/square_lowdim.yaml#L1)
+- `square_image` 是 image 赛道，而且官方这个 image config 里没有 `object`，只保留了图像加 proprioception：
+  - [diffusion_policy/diffusion_policy/config/task/square_image.yaml](/home/mobilealoha/文档/lidongquan-data/dsrl/diffusion_policy/diffusion_policy/config/task/square_image.yaml#L5)
+  - [diffusion_policy/diffusion_policy/config/task/square_image.yaml](/home/mobilealoha/文档/lidongquan-data/dsrl/diffusion_policy/diffusion_policy/config/task/square_image.yaml#L18)
+
+所以更准确的说法是：
+
+- `lowdim` 任务不是“不作弊”，而是“默认允许 privileged state”。
+- 它研究的是控制 / 行为学习，不是感知。
+
+### 3. 你当前这条 `dsrl_square` 配置，确实是吃了 privileged state
+
+- 你现在的 `cfg/robomimic/dsrl_square.yaml` 在 lowdim wrapper 里包含 `object`：
+  - [cfg/robomimic/dsrl_square.yaml](/home/mobilealoha/文档/lidongquan-data/dsrl/cfg/robomimic/dsrl_square.yaml#L48)
+  - [cfg/robomimic/dsrl_square.yaml](/home/mobilealoha/文档/lidongquan-data/dsrl/cfg/robomimic/dsrl_square.yaml#L53)
+
+所以如果你的目标是：
+
+- “这个策略应该像真机一样，只能靠相机和自身关节 / 末端信息判断物体”
+
+那这条 `lowdim` 训练链确实不满足这个标准。
+
+### 4. 更重要的是：你这个仓库的 `hybrid_image` 现在也带了 `object`
+
+- `cfg/robomimic/dsrl_square.yaml` 的 `robomimic_image` wrapper 里也把 `object` 放进了 `low_dim_keys`：
+  - [cfg/robomimic/dsrl_square.yaml](/home/mobilealoha/文档/lidongquan-data/dsrl/cfg/robomimic/dsrl_square.yaml#L54)
+  - [cfg/robomimic/dsrl_square.yaml](/home/mobilealoha/文档/lidongquan-data/dsrl/cfg/robomimic/dsrl_square.yaml#L58)
+- 这意味着你这里所谓的 image / hybrid_image，并不是官方 `square_image.yaml` 那种“图像 + proprioception”，而是“图像 + proprioception + privileged object state”。
+
+这点很关键，因为：
+
+- 官方 `square_image.yaml` 只有：
+  - `agentview_image`
+  - `robot0_eye_in_hand_image`
+  - `robot0_eef_pos`
+  - `robot0_eef_quat`
+  - `robot0_gripper_qpos`
+  - 没有 `object`
+  - [diffusion_policy/diffusion_policy/config/task/square_image.yaml](/home/mobilealoha/文档/lidongquan-data/dsrl/diffusion_policy/diffusion_policy/config/task/square_image.yaml#L5)
+  - [diffusion_policy/diffusion_policy/config/task/square_image.yaml](/home/mobilealoha/文档/lidongquan-data/dsrl/diffusion_policy/diffusion_policy/config/task/square_image.yaml#L18)
+
+所以你这个仓库当前的 `hybrid_image`，从严格 benchmark 口径看，比官方 image 设定更强，也更不公平。
+
+### 5. ALOHA 那条 image-only 配置，反而更接近你说的“别作弊”
+
+- 当前 ALOHA image-only 配置只有 4 路图像，没有额外 lowdim / object 真值：
+  - [diffusion_policy/diffusion_policy/config/task/aloha_close_lowest_image_only.yaml](/home/mobilealoha/文档/lidongquan-data/dsrl/diffusion_policy/diffusion_policy/config/task/aloha_close_lowest_image_only.yaml#L5)
+  - [diffusion_policy/diffusion_policy/config/task/aloha_close_lowest_image_only.yaml](/home/mobilealoha/文档/lidongquan-data/dsrl/diffusion_policy/diffusion_policy/config/task/aloha_close_lowest_image_only.yaml#L18)
+
+所以如果你心里的标准是：
+
+- “不要给 simulator 真值物体状态”
+
+那 ALOHA 这条 `image_only` 反而更接近这个标准。
+
+### 6. 我的判断
+
+- 如果你是做 robomimic lowdim benchmark 复现，那 `object` 不叫作弊，叫 state-based 设定。
+- 如果你是想研究“靠视觉泛化到真机”，那 `object` 基本就是作弊。
+- 如果你想要一个更像真实部署的 robomimic 设置，至少应该把 `object` 从 observation 里拿掉。
+- 更严格一点，可以做成官方 image 那样：
+  - 图像
+  - 机器人 proprioception（`eef_pos / eef_quat / gripper_qpos`）
+  - 不给 `object`
+
+## 一句话版本
+
+- 站在“纯视觉 / 真机可部署”角度，`object` 就是 privileged state，确实算作弊。
+- 站在 robomimic `lowdim` benchmark 角度，它不是作弊，而是赛道定义。
+- 你当前这条 `dsrl_square` 不只是 lowdim 有 `object`，连 `hybrid_image` 也有，这比官方 `square_image` 更不公平。
+- 如果你要做更像真实机器人的设置，第一步就是把 `object` 从 observation 里去掉。
+
+
