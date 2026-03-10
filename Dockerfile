@@ -140,15 +140,19 @@ RUN mkdir -p "${MUJOCO_DIR}" \
 WORKDIR /workspace/dsrl
 COPY . /workspace/dsrl
 
-RUN grep -vE '^(mujoco|mujoco-py)==.*$' dsrl-requirements.txt > /tmp/dsrl-requirements.nomj.txt \
-    && micromamba run -n dsrl pip install --no-cache-dir -r /tmp/dsrl-requirements.nomj.txt \
+RUN printf 'mujoco==3.4.0\nmujoco-py==2.1.2.14\n' > /tmp/dsrl-constraints.txt \
     && micromamba run -n dsrl pip install --no-cache-dir \
         --index-url "${MUJOCO_PIP_INDEX_URL}" \
         --trusted-host pypi.org \
         --trusted-host files.pythonhosted.org \
         --only-binary=:all: \
+        --no-deps \
         mujoco==3.4.0 \
     && micromamba run -n dsrl pip install --no-cache-dir mujoco-py==2.1.2.14 \
+    && grep -vE '^(mujoco|mujoco-py)==.*$' dsrl-requirements.txt > /tmp/dsrl-requirements.nomj.txt \
+    && micromamba run -n dsrl pip install --no-cache-dir \
+        -c /tmp/dsrl-constraints.txt \
+        -r /tmp/dsrl-requirements.nomj.txt \
     && micromamba run -n dsrl pip install --no-cache-dir -e diffusion_policy \
     && micromamba run -n dsrl pip install --no-cache-dir -e stable-baselines3
 

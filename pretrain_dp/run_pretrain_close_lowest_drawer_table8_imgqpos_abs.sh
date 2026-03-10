@@ -27,12 +27,40 @@ TRAIN_WORKERS="${TRAIN_WORKERS:-8}"
 VAL_WORKERS="${VAL_WORKERS:-4}"
 USE_WANDB="${USE_WANDB:-true}"
 RUN_TS="$(date +%Y%m%d_%H%M%S)"
-RUN_NAME="${RUN_NAME:-table8_aloha_close_lowest_diffusion_transformer_hybrid_imgqpos_rel_${RUN_TS}}"
+RUN_NAME="${RUN_NAME:-table8_aloha_close_lowest_diffusion_transformer_hybrid_imgqpos_abs_${RUN_TS}}"
 RUN_DIR="${RUN_DIR:-${ROOT_DIR}/logs/aloha-pretrain/${RUN_NAME}}"
+ALLOW_RUN_DIR_REUSE="${ALLOW_RUN_DIR_REUSE:-false}"
+
+resolve_run_dir_conflict() {
+  local desired_dir="$1"
+  local run_ts="$2"
+  local candidate_dir="$desired_dir"
+  local suffix=1
+
+  if [[ "${ALLOW_RUN_DIR_REUSE}" == "true" || ! -e "${desired_dir}" ]]; then
+    printf '%s\n' "${desired_dir}"
+    return 0
+  fi
+
+  candidate_dir="${desired_dir}_${run_ts}"
+  while [[ -e "${candidate_dir}" ]]; do
+    candidate_dir="${desired_dir}_${run_ts}_${suffix}"
+    suffix=$((suffix + 1))
+  done
+  printf '%s\n' "${candidate_dir}"
+}
+
+REQUESTED_RUN_DIR="${RUN_DIR}"
+RUN_DIR="$(resolve_run_dir_conflict "${RUN_DIR}" "${RUN_TS}")"
 
 if [[ ! -d "${INPUT_DIR}" ]]; then
   echo "Dataset directory not found: ${INPUT_DIR}" >&2
   exit 1
+fi
+
+if [[ "${RUN_DIR}" != "${REQUESTED_RUN_DIR}" ]]; then
+  echo "Run directory already exists: ${REQUESTED_RUN_DIR}"
+  echo "Using fresh run directory instead: ${RUN_DIR}"
 fi
 
 echo "[0/2] Preflight dependency check"
@@ -60,7 +88,8 @@ if int(np.__version__.split(".")[0]) >= 2:
 print("Preflight OK")
 PY
 
-echo "[1/2] Start diffusion_policy training (Table-8 image+state, relative-joint target settings)"
+echo "[1/2] Start diffusion_policy training (Table-8 image+qpos, absolute-action target settings)"
+echo "Output directory: ${RUN_DIR}"
 cd "${ROOT_DIR}/diffusion_policy"
 
 if [[ "${USE_WANDB}" == "true" ]]; then
@@ -70,7 +99,7 @@ else
 fi
 
 "${PYTHON_BIN}" train.py \
-  --config-name=train_diffusion_transformer_aloha_table8_imgqpos_rel \
+  --config-name=train_diffusion_transformer_aloha_table8 \
   task.dataset_path="${INPUT_DIR}" \
   task.dataset.max_train_episodes="${MAX_EPISODES}" \
   dataloader.batch_size="${TRAIN_BS}" \

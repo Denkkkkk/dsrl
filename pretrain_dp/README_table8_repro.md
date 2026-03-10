@@ -18,40 +18,46 @@ cd /path/to/dsrl
 Use the diffusion-policy training script:
 
 ```bash
-bash pretrain_dp/run_pretrain_close_lowest_drawer_table8_img.sh
+bash pretrain_dp/run_pretrain_close_lowest_drawer_table8_imgqpos_abs.sh
 ```
 
-Image+state relative-joint target variant (legacy script filename):
+Image+qpos relative-action target variant:
 
 ```bash
-bash pretrain_dp/run_pretrain_close_lowest_drawer_table8_imgonly.sh
+bash pretrain_dp/run_pretrain_close_lowest_drawer_table8_imgqpos_rel.sh
 ```
 
 Optional overrides:
 
 ```bash
 DEVICE=cuda:0 MAX_UPDATES=3500 MAX_EPISODES=10 USE_WANDB=false \
-RUN_NAME=table8_close_lowest \
-bash pretrain_dp/run_pretrain_close_lowest_drawer_table8_img.sh
+RUN_NAME=table8_close_lowest_imgqpos_abs \
+bash pretrain_dp/run_pretrain_close_lowest_drawer_table8_imgqpos_abs.sh
 ```
 
-For image+state relative-joint target:
+For image+qpos relative-action target:
 
 ```bash
 DEVICE=cuda:0 MAX_UPDATES=3500 MAX_EPISODES=10 USE_WANDB=false \
-RUN_NAME=table8_close_lowest_imgonly \
-bash pretrain_dp/run_pretrain_close_lowest_drawer_table8_imgonly.sh
+RUN_NAME=table8_close_lowest_imgqpos_rel \
+bash pretrain_dp/run_pretrain_close_lowest_drawer_table8_imgqpos_rel.sh
 ```
+
+If the requested `RUN_NAME` / `RUN_DIR` already exists, the launcher now auto-creates
+a fresh directory by appending `_<timestamp>` to avoid overwriting existing
+`latest.ckpt`, `state_3500.ckpt`, and log files. Set
+`ALLOW_RUN_DIR_REUSE=true` only if you intentionally want to reuse the old
+directory.
 
 ## 2) What this runs
 
-The script launches:
+The `imgqpos_abs` script launches:
 
 - `diffusion_policy/train.py`
 - config: `train_diffusion_transformer_aloha_table8`
 - task config: `task/aloha_close_lowest_image`
 
-Legacy `imgonly` script now launches:
+The `imgqpos_rel` script launches:
 
 - `diffusion_policy/train.py`
 - config: `train_diffusion_transformer_aloha_table8_imgqpos_rel`
@@ -71,6 +77,12 @@ Under `RUN_DIR` (default: `logs/aloha-pretrain/<RUN_NAME>`):
 - `checkpoints/latest.ckpt`
 - `used_files.json` (actual selected episode files)
 - `logs.json.txt`
+- `.hydra/{config,hydra,overrides}.yaml`
+- `wandb/` when `USE_WANDB=true`
+
+If the base `RUN_DIR` already exists, the actual output path becomes
+`<RUN_DIR>_<timestamp>` and is printed by the launcher before training starts.
+Use that printed path for downstream `base_policy_ckpt`.
 
 ## 4) Key Table-8-aligned hyperparameters
 
@@ -86,7 +98,7 @@ Configured in `diffusion_policy/diffusion_policy/config/train_diffusion_transfor
 - Transformer: `n_layer=3`, `n_head=1`, `n_emb=1024`, `dim_feedforward=512`
 - crop shape: `[216, 288]` for `240x320` input
 
-Image+state relative-joint counterpart:
+Image+qpos relative-action counterpart:
 
 - `diffusion_policy/diffusion_policy/config/train_diffusion_transformer_aloha_table8_imgqpos_rel.yaml`
 - task keeps 4 RGB cameras plus `qpos` in `shape_meta.obs`
@@ -109,7 +121,7 @@ Use your project Python env:
 
 ```bash
 python diffusion_policy/tools/infer_aloha_ckpt_compare.py \
-  --ckpt logs/aloha-pretrain/table8_aloha_close_lowest_diffusion_transformer_hybrid/checkpoints/state_3500.ckpt \
+  --ckpt logs/aloha-pretrain/table8_aloha_close_lowest_diffusion_transformer_hybrid_imgqpos_abs/checkpoints/state_3500.ckpt \
   --episode_idx 0 \
   --device cuda:0 \
   --print_every 50 \
