@@ -117,7 +117,7 @@ Run from repo root:
 cd /path/to/dsrl
 
 python diffusion_policy/tools/infer_aloha_ckpt_compare.py \
-  --ckpt logs/aloha-pretrain/table8_aloha_close_lowest_diffusion_transformer_hybrid/checkpoints/state_3500.ckpt \
+  --ckpt logs/aloha-pretrain/table8_aloha_close_lowest_diffusion_transformer_hybrid_imgqpos_rel_ddim/checkpoints/state_3500.ckpt \
   --episode_idx 0 \
   --device cuda:0 \
   --print_every 50 \

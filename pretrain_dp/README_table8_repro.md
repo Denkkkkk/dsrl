@@ -27,6 +27,13 @@ Image+qpos relative-action target variant:
 bash pretrain_dp/run_pretrain_close_lowest_drawer_table8_imgqpos_rel.sh
 ```
 
+Camera ablations on the same relative-action target:
+
+```bash
+bash pretrain_dp/run_pretrain_close_lowest_drawer_table8_camhigh_qpos_rel.sh
+bash pretrain_dp/run_pretrain_close_lowest_drawer_table8_camhighlow_qpos_rel.sh
+```
+
 Optional overrides:
 
 ```bash
@@ -56,12 +63,22 @@ The `imgqpos_abs` script launches:
 - `diffusion_policy/train.py`
 - config: `train_diffusion_transformer_aloha_table8`
 - task config: `task/aloha_close_lowest_image`
+- scheduler: `DDIMScheduler`
 
 The `imgqpos_rel` script launches:
 
 - `diffusion_policy/train.py`
 - config: `train_diffusion_transformer_aloha_table8_imgqpos_rel`
 - task config: `task/aloha_close_lowest_image_qpos_rel`
+- scheduler: `DDIMScheduler`
+
+The camera-ablation scripts also launch:
+
+- `diffusion_policy/train.py`
+- config: `train_diffusion_transformer_aloha_table8_imgqpos_rel`
+- task config: `task/aloha_close_lowest_cam_high_qpos_rel`
+- task config: `task/aloha_close_lowest_cam_high_low_qpos_rel`
+- scheduler: `DDIMScheduler`
 
 Dataset source defaults to:
 
@@ -95,6 +112,7 @@ Configured in `diffusion_policy/diffusion_policy/config/train_diffusion_transfor
 - action chunk (`n_action_steps`): `1`
 - train denoising steps: `100`
 - inference denoising steps: `8`
+- sampler: `DDIM`
 - Transformer: `n_layer=3`, `n_head=1`, `n_emb=1024`, `dim_feedforward=512`
 - crop shape: `[216, 288]` for `240x320` input
 
@@ -121,7 +139,7 @@ Use your project Python env:
 
 ```bash
 python diffusion_policy/tools/infer_aloha_ckpt_compare.py \
-  --ckpt logs/aloha-pretrain/table8_aloha_close_lowest_diffusion_transformer_hybrid_imgqpos_abs/checkpoints/state_3500.ckpt \
+  --ckpt logs/aloha-pretrain/table8_aloha_close_lowest_diffusion_transformer_hybrid_imgqpos_abs_ddim/checkpoints/state_3500.ckpt \
   --episode_idx 0 \
   --device cuda:0 \
   --print_every 50 \

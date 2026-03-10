@@ -27,7 +27,7 @@ TRAIN_WORKERS="${TRAIN_WORKERS:-8}"
 VAL_WORKERS="${VAL_WORKERS:-4}"
 USE_WANDB="${USE_WANDB:-true}"
 RUN_TS="$(date +%Y%m%d_%H%M%S)"
-RUN_NAME="${RUN_NAME:-table8_aloha_close_lowest_diffusion_transformer_hybrid_imgqpos_abs_${RUN_TS}}"
+RUN_NAME="${RUN_NAME:-table8_aloha_close_lowest_diffusion_transformer_hybrid_imgqpos_abs_ddim}"
 RUN_DIR="${RUN_DIR:-${ROOT_DIR}/logs/aloha-pretrain/${RUN_NAME}}"
 ALLOW_RUN_DIR_REUSE="${ALLOW_RUN_DIR_REUSE:-false}"
 
@@ -88,7 +88,7 @@ if int(np.__version__.split(".")[0]) >= 2:
 print("Preflight OK")
 PY
 
-echo "[1/2] Start diffusion_policy training (Table-8 image+qpos, absolute-action target settings)"
+echo "[1/2] Start diffusion_policy training (Table-8 image+qpos, absolute-action target, DDIM sampling)"
 echo "Output directory: ${RUN_DIR}"
 cd "${ROOT_DIR}/diffusion_policy"
 

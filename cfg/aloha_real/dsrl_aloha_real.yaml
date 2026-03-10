@@ -6,7 +6,8 @@ policy_type: MultiInputPolicy
 
 base_policy_backend: diffusion_policy
 # Relative paths below are resolved against this config file directory.
-base_policy_ckpt: ../../logs/aloha-pretrain/table8_aloha_close_lowest_imgonly/checkpoints/state_3500.ckpt
+# Point this to a DDIM-trained diffusion_policy checkpoint produced by pretrain_dp.
+base_policy_ckpt: ../../logs/aloha-pretrain/table8_aloha_close_lowest_diffusion_transformer_hybrid_imgqpos_rel_ddim/checkpoints/state_3500.ckpt
 base_policy_use_ema: true
 
 act_steps: 1
