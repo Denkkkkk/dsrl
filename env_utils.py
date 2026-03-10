@@ -247,6 +247,7 @@ class ObservationWrapperGym(gym.Env):
 		return action * (self.action_max - self.action_min) + self.action_min
 	
 
+# 定义actionchunk
 class ActionChunkWrapper(gymnasium.Env):
 	def __init__(self, env, cfg, max_episode_steps=300):
 		self.max_episode_steps = max_episode_steps
